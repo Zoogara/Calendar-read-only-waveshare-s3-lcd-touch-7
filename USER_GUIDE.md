@@ -8,7 +8,9 @@ has. For building, wiring and the background behind each feature, see
 
 - **Views** - the rail down the left switches between **Month**, **Week**,
   **Day** and **Up next** (a list of what's coming, soonest first).
-- **Tap a day** in Month view to open it in Day view.
+- **Tap a day** in Month (or Week) view to open it in Day view. Day view scrolls to the day's next timed
+  event (the one on now, if there is one; events already over are ignored), so it is on screen when it opens. With nothing
+  left to come, today opens a few hours before the current time and other days at the top.
 - **Legend chips** (one per calendar, in its colour) - tap to hide or show
   that calendar. This lasts until the next restart.
 - **Sync now** by tapping "updated HH:MM" at the top right (see

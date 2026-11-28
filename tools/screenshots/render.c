@@ -224,6 +224,10 @@ int main(int argc, char **argv)
     host_set_cursor(demo_now());
     host_select_view(UI_VIEW_DAY);
     snap("day");
+    /* Another day: opens with its next event (3:30 PM here) in view, not at the top of the grid (not copied to docs/). */
+    host_set_cursor(demo_now() + 86400);
+    snap("day_first_event");
+    host_set_cursor(demo_now());
     host_select_view(UI_VIEW_UPNEXT);
     snap("upnext");
 
