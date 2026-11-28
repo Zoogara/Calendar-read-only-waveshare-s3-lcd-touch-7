@@ -27,10 +27,16 @@ static lv_obj_t *s_body;                /* the vertically-scrollable hour grid *
  * the hour grid is scrolled so that GRID_LOOKBACK_H hours before the
  * current time sits at the top of the viewport, rather than always landing
  * on the configured start hour. Keeps "on now" and "just finished" both
- * visible without a manual scroll. Any other day opens at the top of its
- * grid - the start of the day - since "now" means nothing there. Mirrors
- * ui_week.c's align_grid(). */
+ * visible without a manual scroll. But when the day has a NEXT event - the
+ * first timed event that hasn't ended (one in progress counts), so on a
+ * future day its first event, on today the one on now or coming up - the
+ * grid is scrolled to show that one (NEXT_EVENT_LEAD_H above it, so what
+ * leads up to it shows too), and events already over are ignored. With no
+ * next event, today keeps the lookback view and any other day (a past one,
+ * or one with no timed events) opens at the top of its grid.
+ * Mirrors ui_week.c's align_grid(). */
 #define GRID_LOOKBACK_H 3
+#define NEXT_EVENT_LEAD_H 0.5
 
 static int col_w(void)
 {
@@ -167,24 +173,30 @@ lv_obj_t *ui_day_create(lv_obj_t *parent)
 
 /* See GRID_LOOKBACK_H's comment. Clamped to the grid's real scroll range,
  * so early morning it just pins to the top and late at night to the
- * bottom. body's height is the fixed value ui_day_create() set it to. */
-static void align_grid(bool is_today)
+ * bottom. body's height is the fixed value ui_day_create() set it to.
+ * next_h is the hour of day the day's next event starts (0 for one carried
+ * over from the day before), or negative if it has none (see above). */
+static void align_grid(bool is_today, double next_h)
 {
     if (s_body == NULL) {
         return;
     }
-    if (!is_today) {
+    double top_h;                                     /* the hour to put at the top of the viewport */
+    if (next_h >= 0) {
+        top_h = next_h - NEXT_EVENT_LEAD_H;
+    } else if (is_today) {
+        time_t now;
+        time(&now);
+        struct tm lt;
+        localtime_r(&now, &lt);
+        top_h = lt.tm_hour + lt.tm_min / 60.0 - GRID_LOOKBACK_H;
+    } else {
         lv_obj_scroll_to_y(s_body, 0, LV_ANIM_OFF);   /* start of the day */
         return;
     }
-    time_t now;
-    time(&now);
-    struct tm lt;
-    localtime_r(&now, &lt);
-    double now_h = lt.tm_hour + lt.tm_min / 60.0;
 
     int viewport_px = UI_CONTENT_H - HEADER_H - 1;
-    int target_px = (int)((now_h - GRID_LOOKBACK_H - s_hour_start) * ROW_H);
+    int target_px = (int)((top_h - s_hour_start) * ROW_H);
     int max_px = (s_hour_end - s_hour_start) * ROW_H - viewport_px;
     if (max_px < 0) {
         max_px = 0;
@@ -386,11 +398,16 @@ void ui_day_populate(lv_obj_t *root, time_t cursor)
     static int timed_col[MAX_DAY_EVENTS];
     static int timed_ncols[MAX_DAY_EVENTS];
     int tn = 0;
+    double next_h = -1;
     for (int e = 0; e < n; e++) {
         if (!ui_calendar_enabled(events[e].calendar_index) || events[e].all_day) {
             continue;
         }
         day_relative_hours(&events[e], day, &timed_start_h[tn], &timed_end_h[tn]);
+        /* the next event, for align_grid(): earliest start among those not yet over (events are sorted by start) */
+        if (events[e].end > now && (next_h < 0 || timed_start_h[tn] < next_h)) {
+            next_h = timed_start_h[tn];
+        }
         tn++;
     }
     assign_columns(timed_start_h, timed_end_h, tn, timed_col, timed_ncols);
@@ -431,7 +448,7 @@ void ui_day_populate(lv_obj_t *root, time_t cursor)
         add_boundary_indicator(s_event_col, false);
     }
 
-    align_grid(day == today);
+    align_grid(day == today, next_h);
 }
 
 void ui_day_title(time_t cursor, char *out, size_t out_sz)
