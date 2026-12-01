@@ -316,6 +316,12 @@ int main(int argc, char **argv)
 
     host_go_ambient();
     snap("clock_day");
+    /* The indoor air quality alert flashes on the clock while the rating isn't "good" (shown here, on an even second; not copied to docs/). */
+    demo_set_air("poor");
+    ui_clock_update();
+    snap("clock_air_alert");
+    demo_set_air("good");
+    ui_clock_update();
     demo_set_now(demo_local(2026, 10, 14, 22, 41));
     demo_build_data(1);
     ui_clock_update();

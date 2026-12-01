@@ -625,6 +625,13 @@ Setup, on the runtime config page (not the first-boot portal):
 - **Now**: the shown temperature, plus the configured feels-like, wind
   speed, gust and direction, rainfall and pressure sensors, each with the
   unit Home Assistant reports for it.
+- **Indoor air** (optional): the overall rating, carbon dioxide and PM2.5 of an
+  indoor air quality monitor (the three `ha_co2_entity`, `ha_pm25_entity` and
+  `ha_aq_entity` settings; written for an IKEA ALPSTUGA, whose entities are
+  `sensor.<name>_carbon_dioxide`, `_pm2_5` and `_air_quality`). The line is
+  amber when the rating is anything but "good". Home Assistant writes
+  micrograms with the Greek mu, which the fonts lack, so it is swapped for the
+  Latin-1 micro sign.
 - **Today and Tomorrow**: a 48px icon, min / max, rain chance and amount
   range, and the long forecast.
 - **The next five days**: a 32px icon, the short forecast, min / max, rain
@@ -642,6 +649,11 @@ sensors start as common names (`sensor.wind_speed`, `sensor.wind_gust`,
 `sensor.named_wind_direction`, `sensor.rain_accumulation`,
 `sensor.atmospheric_pressure_msl`, `sensor.weather_data`) that you will want to
 change to yours. A blank sensor field leaves its line out.
+
+**Air quality alert.** While the rating sensor's state (`ha_aq_entity`) is anything but "good" the ambient clock flashes
+an amber "Air quality: Poor" at the bottom centre, once a second (shown on even seconds). An unknown or unavailable
+sensor, or details more than 45 minutes old, raise no alert - a sensor that has gone offline shouldn't alarm. It needs
+the clock to be showing, so it flashes only while someone is at the display (the screen is off when nobody is).
 
 All of it - about 50 values - comes back from **one request**: a POST to
 Home Assistant's `/api/template` with a Jinja template that renders every

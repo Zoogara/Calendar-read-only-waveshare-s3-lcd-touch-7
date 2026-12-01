@@ -81,6 +81,7 @@ typedef struct {
 
 typedef struct {
     ha_reading_t feels, wind, gust, wdir, rain, pressure;
+    ha_reading_t co2, pm25, air;    /* indoor air monitor: CO2, PM2.5, and the overall rating ("good") in .value */
     ha_forecast_day_t days[HA_FORECAST_DAYS];
 } ha_weather_details_t;
 
@@ -89,6 +90,11 @@ typedef struct {
  * always release, NULL or not. */
 const ha_weather_details_t *ha_weather_details_acquire(void);
 void ha_weather_details_release(void);
+
+/* The indoor air quality rating when it is anything but "good" (copied into out, e.g. "poor"), else false: also false when the
+ * rating isn't configured, is unknown or unavailable, or the details are stale - an offline sensor doesn't raise an alert.
+ * Cheap; safe from the LVGL task (the ambient clock asks every second). */
+bool ha_weather_air_alert(char *out, size_t sz);
 
 /* ----- Sensor history graph (bottom of the weather details panel) -----
  * The last 24 hours of up to two sensors, each resampled onto

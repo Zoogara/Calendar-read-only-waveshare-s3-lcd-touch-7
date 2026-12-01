@@ -74,7 +74,8 @@ Then the buttons:
   its link (see *Links* below); the ✕ at the top right closes the list.
 - **Tap the weather** on the clock for the weather panel, headed with the
   place and date, and the current time at the right. From the top: the temperature now and what it feels like,
-  wind (direction, speed, gusts), rain and air pressure; **Today** and
+  wind (direction, speed, gusts), rain and air pressure, and - if you have an indoor air quality monitor set up - its rating,
+  carbon dioxide and PM2.5 (the line turns amber when the rating isn't "good"); **Today** and
   **Tomorrow** with an icon, min / max, the chance and amount of rain and the
   full forecast (late in the day, once the day's minimum has passed, Today
   becomes **Remainder of today**); and a line each for the five days after.
@@ -247,7 +248,8 @@ sensor** whose condition picks the icon.
 **Weather details** (under the Home Assistant section) - the sensors for
 **feels-like**, **wind speed**, **wind gust**, **wind direction** (e.g. NNW),
 **wind direction in degrees** (for the arrows on the wind graph - blank means
-no arrows), **rainfall** and **air pressure**, and the **BOM forecast entity
+no arrows), **rainfall** and **air pressure**, the three **indoor air** sensors (carbon dioxide, PM2.5 and the overall rating,
+e.g. from an IKEA ALPSTUGA - all optional), and the **BOM forecast entity
 prefix** (e.g. `sensor.myplace_`) the 7-day forecast is read from - the
 page lists the forecast sensors that prefix stands for, just below it, as you
 type. Leave one blank to leave that line out of the panel.

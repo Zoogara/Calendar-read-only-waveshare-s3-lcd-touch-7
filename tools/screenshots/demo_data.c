@@ -247,6 +247,9 @@ void demo_build_data(int night)
     rd(&s_details.wdir, "NE", "");
     rd(&s_details.rain, "0.0", "mm");
     rd(&s_details.pressure, "1018.2", "hPa");
+    rd(&s_details.co2, "475", "ppm");
+    rd(&s_details.pm25, "1.0", "\xC2\xB5g/m\xC2\xB3");
+    rd(&s_details.air, "good", "");
     day(0, "Mostly sunny.", "mostly_sunny", "11", "24", "5", "0");
     day(1, "Partly cloudy. Slight chance of a shower in the afternoon.", "partly_cloudy", "12", "22", "30", "0\xE2\x80\x93" "1");
     day(2, "Showers developing.", "shower", "11", "18", "70", "2\xE2\x80\x93" "6");
@@ -383,6 +386,16 @@ void demo_build_data(int night)
 /* ---------------- the acquire/release API the UI calls ---------------- */
 
 bool ha_weather_get(ha_weather_t *out) { *out = s_wx; return true; }
+void demo_set_air(const char *rating) { snprintf(s_details.air.value, sizeof(s_details.air.value), "%s", rating); }
+bool ha_weather_air_alert(char *out, size_t sz)       /* as ha_weather_details.c's */
+{
+    out[0] = '\0';
+    if (s_details.air.value[0] == '\0' || strcasecmp(s_details.air.value, "good") == 0) {
+        return false;
+    }
+    snprintf(out, sz, "%s", s_details.air.value);
+    return true;
+}
 const ha_weather_details_t *ha_weather_details_acquire(void) { return &s_details; }
 void ha_weather_details_release(void) {}
 const ha_history_t *ha_history_acquire(void) { return &s_hist; }

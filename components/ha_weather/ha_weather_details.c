@@ -93,6 +93,9 @@ static bool build_template(const app_settings_t *cfg, char *t)
               append_reading(t, &len, "wdir", cfg->ha_wdir_entity) &&
               append_reading(t, &len, "rain", cfg->ha_rain_entity) &&
               append_reading(t, &len, "pressure", cfg->ha_pressure_entity) &&
+              append_reading(t, &len, "co2", cfg->ha_co2_entity) &&
+              append_reading(t, &len, "pm25", cfg->ha_pm25_entity) &&
+              append_reading(t, &len, "air", cfg->ha_aq_entity) &&
               append(t, &len, "\"_\":0}");
     if (ok && cfg->ha_bom_prefix[0] != '\0') {
         ok = append(t, &len,
@@ -144,6 +147,14 @@ static void read_reading(ha_reading_t *r, cJSON *obs, const char *key)
     cJSON *pair = cJSON_GetObjectItemCaseSensitive(obs, key);
     copy_str(r->value, sizeof(r->value), cJSON_GetArrayItem(pair, 0));
     copy_str(r->unit, sizeof(r->unit), cJSON_GetArrayItem(pair, 1));
+    /* Home Assistant writes "micro" as the Greek mu (U+03BC), which the display's fonts don't have; the Latin-1 micro
+     * sign (U+00B5) looks the same and they do. Both are two bytes in UTF-8. */
+    for (char *p = r->unit; p[0] != '\0' && p[1] != '\0'; p++) {
+        if ((unsigned char)p[0] == 0xCE && (unsigned char)p[1] == 0xBC) {
+            p[0] = (char)0xC2;
+            p[1] = (char)0xB5;
+        }
+    }
 }
 
 static esp_err_t fetch(const app_settings_t *cfg, ha_weather_details_t *out)
@@ -234,6 +245,9 @@ static esp_err_t fetch(const app_settings_t *cfg, ha_weather_details_t *out)
     read_reading(&out->wdir, obs, "wdir");
     read_reading(&out->rain, obs, "rain");
     read_reading(&out->pressure, obs, "pressure");
+    read_reading(&out->co2, obs, "co2");
+    read_reading(&out->pm25, obs, "pm25");
+    read_reading(&out->air, obs, "air");
 
     cJSON *days = cJSON_GetObjectItemCaseSensitive(root, "days");
     for (int i = 0; i < HA_FORECAST_DAYS; i++) {
@@ -298,4 +312,17 @@ void ha_weather_details_release(void)
     if (s_lock != NULL) {
         xSemaphoreGive(s_lock);
     }
+}
+
+bool ha_weather_air_alert(char *out, size_t sz)
+{
+    bool alert = false;
+    out[0] = '\0';
+    const ha_weather_details_t *d = ha_weather_details_acquire();     /* NULL when none or stale */
+    if (d != NULL && d->air.value[0] != '\0' && strcasecmp(d->air.value, "good") != 0) {
+        snprintf(out, sz, "%s", d->air.value);
+        alert = true;
+    }
+    ha_weather_details_release();
+    return alert;
 }

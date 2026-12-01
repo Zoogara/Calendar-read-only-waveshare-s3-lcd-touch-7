@@ -9,7 +9,7 @@
  * it (a drag scrolls); ui_screensaver.c closes it after a minute untouched.
  *
  *   Weather for <place> - <date>   (a fixed heading; the rest scrolls)
- *   Now        16.0°C, feels like 14.4°C / wind / rain and pressure
+ *   Now        16.0°C, feels like 14.4°C / wind / rain and pressure / indoor air quality
  *   Today      [48px icon]  min / max, rain chance and amount, long forecast
  *   Tomorrow   [48px icon]  the same
  *   Thu..Mon   [32px icon]  short forecast, min / max, rain chance */
@@ -20,6 +20,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 #include <math.h>
 #include "ha_wind_calc.h"
 #include <time.h>
@@ -205,6 +206,22 @@ static void add_now(lv_obj_t *list, const ha_weather_details_t *d)
     }
     if (n > 0) {
         add_label(list, &gcal_font_20, TEXT_COLOR, line);
+    }
+
+    /* Indoor air: "Air quality good     CO2 475 ppm     PM2.5 1.0 µg/m³" - in amber when the rating isn't "good". */
+    n = 0;
+    if (d->air.value[0]) {
+        n = snprintf(line, sizeof(line), "Air quality %s", d->air.value);
+    }
+    if (d->co2.value[0]) {
+        n += snprintf(line + n, sizeof(line) - n, "%sCO2 %s %s", n ? "     " : "", d->co2.value, d->co2.unit);
+    }
+    if (d->pm25.value[0]) {
+        n += snprintf(line + n, sizeof(line) - n, "%sPM2.5 %s %s", n ? "     " : "", d->pm25.value, d->pm25.unit);
+    }
+    if (n > 0) {
+        bool bad = d->air.value[0] && strcasecmp(d->air.value, "good") != 0;
+        add_label(list, &gcal_font_20, bad ? 0xF9AB00 : TEXT_COLOR, line);
     }
 }
 

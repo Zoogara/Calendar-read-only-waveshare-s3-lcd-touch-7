@@ -417,6 +417,9 @@ static esp_err_t root_get_handler(httpd_req_t *req)
         { "ha_wdeg_entity", "Wind direction in degrees - arrows on the wind graph (blank = no arrows)", offsetof(app_settings_t, ha_wdeg_entity) },
         { "ha_rain_entity", "Rainfall sensor", offsetof(app_settings_t, ha_rain_entity) },
         { "ha_pressure_entity", "Air pressure sensor", offsetof(app_settings_t, ha_pressure_entity) },
+        { "ha_co2_entity", "Indoor air: carbon dioxide sensor (ppm)", offsetof(app_settings_t, ha_co2_entity) },
+        { "ha_pm25_entity", "Indoor air: PM2.5 sensor", offsetof(app_settings_t, ha_pm25_entity) },
+        { "ha_aq_entity", "Indoor air quality rating sensor (e.g. good) - anything but good flashes an alert on the clock", offsetof(app_settings_t, ha_aq_entity) },
         { "ha_bom_prefix", "BOM forecast entity prefix (e.g. sensor.myplace_)", offsetof(app_settings_t, ha_bom_prefix) },
         { "ha_graph_entity", "Graph line 1, last 24 hours - end of the details panel (blank = the temperature sensor)", offsetof(app_settings_t, ha_graph_entity) },
         { "ha_graph2_entity", "Graph line 2 (blank = the BOM temperature, <prefix>temp)", offsetof(app_settings_t, ha_graph2_entity) },
@@ -752,6 +755,9 @@ static esp_err_t save_post_handler(httpd_req_t *req)
     form_get(body, "ha_wdir_entity", s_cfg->ha_wdir_entity, sizeof(s_cfg->ha_wdir_entity));
     form_get(body, "ha_rain_entity", s_cfg->ha_rain_entity, sizeof(s_cfg->ha_rain_entity));
     form_get(body, "ha_pressure_entity", s_cfg->ha_pressure_entity, sizeof(s_cfg->ha_pressure_entity));
+    form_get(body, "ha_co2_entity", s_cfg->ha_co2_entity, sizeof(s_cfg->ha_co2_entity));
+    form_get(body, "ha_pm25_entity", s_cfg->ha_pm25_entity, sizeof(s_cfg->ha_pm25_entity));
+    form_get(body, "ha_aq_entity", s_cfg->ha_aq_entity, sizeof(s_cfg->ha_aq_entity));
     form_get(body, "ha_bom_prefix", s_cfg->ha_bom_prefix, sizeof(s_cfg->ha_bom_prefix));
     form_get(body, "ha_graph_entity", s_cfg->ha_graph_entity, sizeof(s_cfg->ha_graph_entity));
     form_get(body, "ha_wdeg_entity", s_cfg->ha_wdeg_entity, sizeof(s_cfg->ha_wdeg_entity));

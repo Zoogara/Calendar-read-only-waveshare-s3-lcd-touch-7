@@ -47,6 +47,9 @@ static cJSON *settings_to_json(const app_settings_t *cfg)
     cJSON_AddStringToObject(root, "ha_wdeg_entity", cfg->ha_wdeg_entity);
     cJSON_AddStringToObject(root, "ha_rain_entity", cfg->ha_rain_entity);
     cJSON_AddStringToObject(root, "ha_pressure_entity", cfg->ha_pressure_entity);
+    cJSON_AddStringToObject(root, "ha_co2_entity", cfg->ha_co2_entity);
+    cJSON_AddStringToObject(root, "ha_pm25_entity", cfg->ha_pm25_entity);
+    cJSON_AddStringToObject(root, "ha_aq_entity", cfg->ha_aq_entity);
     cJSON_AddStringToObject(root, "ha_bom_prefix", cfg->ha_bom_prefix);
     cJSON_AddStringToObject(root, "ha_graph_entity", cfg->ha_graph_entity);
     cJSON_AddStringToObject(root, "ha_graph2_entity", cfg->ha_graph2_entity);
@@ -177,6 +180,9 @@ static void json_to_settings(cJSON *root, app_settings_t *out)
     COPY_OR_DEFAULT(ha_wdeg_entity, "ha_wdeg_entity", APP_SETTINGS_DEFAULT_HA_WDEG_ENTITY)
     COPY_OR_DEFAULT(ha_rain_entity, "ha_rain_entity", APP_SETTINGS_DEFAULT_HA_RAIN_ENTITY)
     COPY_OR_DEFAULT(ha_pressure_entity, "ha_pressure_entity", APP_SETTINGS_DEFAULT_HA_PRESSURE_ENTITY)
+    COPY_OR_DEFAULT(ha_co2_entity, "ha_co2_entity", "")
+    COPY_OR_DEFAULT(ha_pm25_entity, "ha_pm25_entity", "")
+    COPY_OR_DEFAULT(ha_aq_entity, "ha_aq_entity", "")
     COPY_OR_DEFAULT(ha_bom_prefix, "ha_bom_prefix", APP_SETTINGS_DEFAULT_HA_BOM_PREFIX)
     COPY_OR_DEFAULT(ha_graph_entity, "ha_graph_entity", "")
     COPY_OR_DEFAULT(ha_graph2_entity, "ha_graph2_entity", "")

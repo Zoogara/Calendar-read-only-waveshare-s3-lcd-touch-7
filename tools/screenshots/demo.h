@@ -10,4 +10,5 @@ time_t demo_now(void);
 time_t demo_local(int y, int mo, int d, int h, int mi);          /* local wall time -> epoch */
 void demo_fill_settings(app_settings_t *cfg);
 void demo_fill_events(void);                                      /* publishes into event_store */
+void demo_set_air(const char *rating);                             /* the indoor air quality rating: "good", "poor", ... */
 void demo_build_data(int night);                                  /* weather, graphs, feeds, history */
