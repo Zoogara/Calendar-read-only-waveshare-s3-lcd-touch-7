@@ -81,7 +81,7 @@ typedef struct {
 
 typedef struct {
     ha_reading_t feels, wind, gust, wdir, rain, pressure;
-    ha_reading_t co2, pm25, air;    /* indoor air monitor: CO2, PM2.5, and the overall rating ("good") in .value */
+    ha_reading_t co2, pm25, air, co;    /* indoor air monitor: CO2, PM2.5, and the overall rating ("good") in .value; co = carbon monoxide, ppm */
     ha_forecast_day_t days[HA_FORECAST_DAYS];
 } ha_weather_details_t;
 
@@ -95,6 +95,11 @@ void ha_weather_details_release(void);
  * rating isn't configured, is unknown or unavailable, or the details are stale - an offline sensor doesn't raise an alert.
  * Cheap; safe from the LVGL task (the ambient clock asks every second). */
 bool ha_weather_air_alert(char *out, size_t sz);
+
+/* Carbon monoxide: true (and the reading, e.g. "35", copied into out) when the CO sensor reads above HA_CO_ALERT_PPM.
+ * False for 20 ppm or less, no sensor, unknown/unavailable, or stale details. Same cheap, LVGL-safe use as above. */
+#define HA_CO_ALERT_PPM 20
+bool ha_weather_co_alert(char *out, size_t sz);
 
 /* ----- Sensor history graph (bottom of the weather details panel) -----
  * The last 24 hours of up to two sensors, each resampled onto

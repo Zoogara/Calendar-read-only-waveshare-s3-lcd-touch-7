@@ -13,6 +13,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdarg.h>
+#include <stdlib.h>
 #include <strings.h>
 
 #include "cJSON.h"
@@ -96,6 +97,7 @@ static bool build_template(const app_settings_t *cfg, char *t)
               append_reading(t, &len, "co2", cfg->ha_co2_entity) &&
               append_reading(t, &len, "pm25", cfg->ha_pm25_entity) &&
               append_reading(t, &len, "air", cfg->ha_aq_entity) &&
+              append_reading(t, &len, "co", cfg->ha_co_entity) &&
               append(t, &len, "\"_\":0}");
     if (ok && cfg->ha_bom_prefix[0] != '\0') {
         ok = append(t, &len,
@@ -248,6 +250,7 @@ static esp_err_t fetch(const app_settings_t *cfg, ha_weather_details_t *out)
     read_reading(&out->co2, obs, "co2");
     read_reading(&out->pm25, obs, "pm25");
     read_reading(&out->air, obs, "air");
+    read_reading(&out->co, obs, "co");
 
     cJSON *days = cJSON_GetObjectItemCaseSensitive(root, "days");
     for (int i = 0; i < HA_FORECAST_DAYS; i++) {
@@ -322,6 +325,23 @@ bool ha_weather_air_alert(char *out, size_t sz)
     if (d != NULL && d->air.value[0] != '\0' && strcasecmp(d->air.value, "good") != 0) {
         snprintf(out, sz, "%s", d->air.value);
         alert = true;
+    }
+    ha_weather_details_release();
+    return alert;
+}
+
+bool ha_weather_co_alert(char *out, size_t sz)
+{
+    bool alert = false;
+    out[0] = '\0';
+    const ha_weather_details_t *d = ha_weather_details_acquire();     /* NULL when none or stale */
+    if (d != NULL && d->co.value[0] != '\0') {
+        char *end = NULL;
+        double ppm = strtod(d->co.value, &end);
+        if (end != d->co.value && ppm > HA_CO_ALERT_PPM) {
+            snprintf(out, sz, "%s", d->co.value);
+            alert = true;
+        }
     }
     ha_weather_details_release();
     return alert;

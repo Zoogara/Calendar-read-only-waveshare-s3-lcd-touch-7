@@ -250,6 +250,7 @@ void demo_build_data(int night)
     rd(&s_details.co2, "475", "ppm");
     rd(&s_details.pm25, "1.0", "\xC2\xB5g/m\xC2\xB3");
     rd(&s_details.air, "good", "");
+    rd(&s_details.co, "0", "ppm");
     day(0, "Mostly sunny.", "mostly_sunny", "11", "24", "5", "0");
     day(1, "Partly cloudy. Slight chance of a shower in the afternoon.", "partly_cloudy", "12", "22", "30", "0\xE2\x80\x93" "1");
     day(2, "Showers developing.", "shower", "11", "18", "70", "2\xE2\x80\x93" "6");
@@ -394,6 +395,16 @@ bool ha_weather_air_alert(char *out, size_t sz)       /* as ha_weather_details.c
         return false;
     }
     snprintf(out, sz, "%s", s_details.air.value);
+    return true;
+}
+void demo_set_co(const char *ppm) { snprintf(s_details.co.value, sizeof(s_details.co.value), "%s", ppm); }
+bool ha_weather_co_alert(char *out, size_t sz)        /* as ha_weather_details.c's */
+{
+    out[0] = '\0';
+    if (s_details.co.value[0] == '\0' || atof(s_details.co.value) <= HA_CO_ALERT_PPM) {
+        return false;
+    }
+    snprintf(out, sz, "%s", s_details.co.value);
     return true;
 }
 const ha_weather_details_t *ha_weather_details_acquire(void) { return &s_details; }

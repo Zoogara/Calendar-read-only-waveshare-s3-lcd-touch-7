@@ -205,6 +205,9 @@ typedef struct {
     char ha_co2_entity[64];
     char ha_pm25_entity[64];
     char ha_aq_entity[64];
+    /* A carbon monoxide sensor (e.g. an eWeLink CO alarm, ppm): shown after the air line on the weather page; above
+     * 20 ppm the ambient clock flashes a red alert. Blank = left out. */
+    char ha_co_entity[64];
     char ha_bom_prefix[48];
     /* The sensor graphed at the bottom of the weather details panel (24 h of
      * history, see ha_weather/ha_history.c). Blank = the temperature sensor

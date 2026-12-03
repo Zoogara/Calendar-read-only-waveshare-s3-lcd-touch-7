@@ -20,6 +20,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
 #include <strings.h>
 #include <math.h>
 #include "ha_wind_calc.h"
@@ -219,8 +220,12 @@ static void add_now(lv_obj_t *list, const ha_weather_details_t *d)
     if (d->pm25.value[0]) {
         n += snprintf(line + n, sizeof(line) - n, "%sPM2.5 %s %s", n ? "     " : "", d->pm25.value, d->pm25.unit);
     }
+    if (d->co.value[0]) {
+        n += snprintf(line + n, sizeof(line) - n, "%sCO %s %s", n ? "     " : "", d->co.value, d->co.unit);
+    }
     if (n > 0) {
-        bool bad = d->air.value[0] && strcasecmp(d->air.value, "good") != 0;
+        bool bad = (d->air.value[0] && strcasecmp(d->air.value, "good") != 0) ||
+                   (d->co.value[0] && atof(d->co.value) > HA_CO_ALERT_PPM);
         add_label(list, &gcal_font_20, bad ? 0xF9AB00 : TEXT_COLOR, line);
     }
 }

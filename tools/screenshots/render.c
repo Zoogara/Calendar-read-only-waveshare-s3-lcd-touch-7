@@ -321,6 +321,10 @@ int main(int argc, char **argv)
     ui_clock_update();
     snap("clock_air_alert");
     demo_set_air("good");
+    demo_set_co("35");
+    ui_clock_update();
+    snap("clock_co_alert");
+    demo_set_co("0");
     ui_clock_update();
     demo_set_now(demo_local(2026, 10, 14, 22, 41));
     demo_build_data(1);

@@ -89,6 +89,7 @@ static lv_obj_t *s_colon_label;
 static lv_obj_t *s_mm_label;
 static lv_obj_t *s_ampm_label;      /* "AM"/"PM" after the minutes in 12-hour style; hidden in 24-hour */
 static lv_obj_t *s_bell_label;
+static lv_obj_t *s_co_label;        /* "CARBON MONOXIDE 35 ppm", red, flashing, above HA_CO_ALERT_PPM */
 static lv_obj_t *s_air_label;       /* "Air quality: Poor", flashing, while the indoor air rating (ha_aq_entity) isn't "good" */
 static lv_obj_t *s_weather_row;
 static lv_obj_t *s_weather_icon;
@@ -305,6 +306,14 @@ lv_obj_t *ui_clock_create(lv_obj_t *parent)
     lv_label_set_text(s_air_label, "");
     lv_obj_align(s_air_label, LV_ALIGN_BOTTOM_MID, 0, -20);
     lv_obj_add_flag(s_air_label, LV_OBJ_FLAG_HIDDEN);
+
+    /* Carbon monoxide alert (ha_weather_co_alert()): just above the air quality one, red, flashing the same way. */
+    s_co_label = lv_label_create(s_cont);
+    lv_obj_set_style_text_font(s_co_label, &gcal_font_20, 0);
+    lv_obj_set_style_text_color(s_co_label, lv_color_hex(0xFF5252), 0);
+    lv_label_set_text(s_co_label, "");
+    lv_obj_align(s_co_label, LV_ALIGN_BOTTOM_MID, 0, -50);
+    lv_obj_add_flag(s_co_label, LV_OBJ_FLAG_HIDDEN);
 
     /* News feeds (components/rss_feed): an RSS icon and a short label in each
      * bottom corner, only for a feed whose address is set on the config
@@ -527,6 +536,21 @@ void ui_clock_update(void)
         lv_obj_add_flag(s_air_label, LV_OBJ_FLAG_HIDDEN);
     }
 
+    char co[16];
+    if (ha_weather_co_alert(co, sizeof(co))) {
+        char msg[48];
+        snprintf(msg, sizeof(msg), "Carbon monoxide: %s ppm", co);
+        static char s_last_co[48] = {0};
+        set_label_if_changed(s_co_label, msg, s_last_co, sizeof(s_last_co));
+        if (tm_now.tm_sec % 2 == 0) {
+            lv_obj_clear_flag(s_co_label, LV_OBJ_FLAG_HIDDEN);
+        } else {
+            lv_obj_add_flag(s_co_label, LV_OBJ_FLAG_HIDDEN);
+        }
+    } else {
+        lv_obj_add_flag(s_co_label, LV_OBJ_FLAG_HIDDEN);
+    }
+
     if (ui_reminder_has_pending()) {
         lv_obj_clear_flag(s_bell_label, LV_OBJ_FLAG_HIDDEN);
     } else {
@@ -576,6 +600,7 @@ void ui_clock_update(void)
         lv_obj_align(s_weather_row, LV_ALIGN_TOP_RIGHT,
                      WEATHER_X + s_jitter[jitter_idx][0], WEATHER_Y + s_jitter[jitter_idx][1]);
         lv_obj_align(s_air_label, LV_ALIGN_BOTTOM_MID, s_jitter[jitter_idx][0], -20 + s_jitter[jitter_idx][1]);
+        lv_obj_align(s_co_label, LV_ALIGN_BOTTOM_MID, s_jitter[jitter_idx][0], -50 + s_jitter[jitter_idx][1]);
         for (int i = 0; i < 2; i++) {
             if (s_feed_btn[i] != NULL) {
                 lv_obj_align(s_feed_btn[i], i == 0 ? LV_ALIGN_BOTTOM_LEFT : LV_ALIGN_BOTTOM_RIGHT,

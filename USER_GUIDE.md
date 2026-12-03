@@ -249,7 +249,7 @@ sensor** whose condition picks the icon.
 **feels-like**, **wind speed**, **wind gust**, **wind direction** (e.g. NNW),
 **wind direction in degrees** (for the arrows on the wind graph - blank means
 no arrows), **rainfall** and **air pressure**, the three **indoor air** sensors (carbon dioxide, PM2.5 and the overall rating,
-e.g. from an IKEA ALPSTUGA - all optional), and the **BOM forecast entity
+e.g. from an IKEA ALPSTUGA - all optional) and a **carbon monoxide** sensor (ppm; above 20 ppm the clock flashes a red alert), and the **BOM forecast entity
 prefix** (e.g. `sensor.myplace_`) the 7-day forecast is read from - the
 page lists the forecast sensors that prefix stands for, just below it, as you
 type. Leave one blank to leave that line out of the panel.

@@ -632,6 +632,8 @@ Setup, on the runtime config page (not the first-boot portal):
   amber when the rating is anything but "good". Home Assistant writes
   micrograms with the Greek mu, which the fonts lack, so it is swapped for the
   Latin-1 micro sign.
+- **Carbon monoxide** (optional): a CO sensor in ppm (`ha_co_entity`, e.g. an eWeLink CO alarm's `sensor.<name>_co`),
+  added to the end of the same line, which turns amber above 20 ppm.
 - **Today and Tomorrow**: a 48px icon, min / max, rain chance and amount
   range, and the long forecast.
 - **The next five days**: a 32px icon, the short forecast, min / max, rain
@@ -654,6 +656,10 @@ change to yours. A blank sensor field leaves its line out.
 an amber "Air quality: Poor" at the bottom centre, once a second (shown on even seconds). An unknown or unavailable
 sensor, or details more than 45 minutes old, raise no alert - a sensor that has gone offline shouldn't alarm. It needs
 the clock to be showing, so it flashes only while someone is at the display (the screen is off when nobody is).
+
+**Carbon monoxide alert.** Above 20 ppm (`HA_CO_ALERT_PPM`) on the CO sensor (`ha_co_entity`) the clock flashes a red
+"Carbon monoxide: 35 ppm" just above the air quality one, the same way and with the same rules (an unknown, unavailable
+or stale reading raises nothing). Low-battery warnings for the sensor are left to Home Assistant.
 
 All of it - about 50 values - comes back from **one request**: a POST to
 Home Assistant's `/api/template` with a Jinja template that renders every
