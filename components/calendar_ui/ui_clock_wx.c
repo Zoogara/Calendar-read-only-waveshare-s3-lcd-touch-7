@@ -1,0 +1,400 @@
+/* The "clock and weather" ambient clock face (config page -> Ambient clock style). The clock itself and the date
+ * are ui_clock.c's, just smaller and moved to the top left; this file is everything else on that face, modelled on
+ * the front page of the weather-lcd7 / "weather" ESPHome displays:
+ *
+ *   - the temperature with its condition icon, the description, feels-like, rain and pressure (left)
+ *   - a wind compass (right): the ring, N/E/S/W, the speed in the middle, a dot on the rim where the wind is
+ *     coming from now, coloured by strength, and the "wind stick" - a short line from the rim inwards for each of
+ *     the last 24 hours, pointing the way the wind came from and reaching further in the stronger it blew
+ *   - gust and the recent trend under the compass
+ *   - today's and tomorrow's forecast across the bottom
+ *
+ * Everything comes from what ha_weather already fetches for the weather panel (the current reading, the details
+ * and the 24-hour wind history), so this face costs no extra Home Assistant requests. It is only built when the
+ * style is selected, and the whole display restarts when the setting is saved, so a classic-clock display carries
+ * none of it. A reading that's missing or stale just leaves its place blank.
+ *
+ * Redraw is kept to what changed: labels are only touched when their text differs, and the compass is only
+ * invalidated when the wind data or colours differ from what it last drew. */
+#include "calendar_ui_internal.h"
+#include "ui_theme.h"
+
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "ha_weather.h"
+#include "ha_wind_calc.h"
+
+#ifndef M_PI
+#define M_PI 3.14159265358979323846
+#endif
+
+/* Geometry (800x480 panel). The compass is a square object centred at (COMPASS_CX, COMPASS_CY); the ring has radius
+ * RING_R and the N/E/S/W letters sit just outside it. */
+#define LEFT_X        24
+#define COMPASS_CX    600
+#define COMPASS_CY    168
+#define RING_R        104
+#define COMPASS_BOX   (2 * (RING_R + 36))
+#define WX_TEXT       0xBDC1C6          /* the weather text: lighter than the classic clock's, to read across a room */
+#define WX_STRONG     0xE8EAED          /* temperature and wind speed */
+#define WX_DIM        0x80868B          /* N/E/S/W, units */
+#define STICK_GREY    0x8AA8A8
+#define STICK_NEWEST_PCT 0             /* darken percentages: the oldest hour's line is the dimmest */
+#define STICK_OLDEST_PCT 60
+
+static lv_obj_t *s_wx;                  /* container for everything below */
+static lv_obj_t *s_icon, *s_temp, *s_desc, *s_feels, *s_rain;
+static lv_obj_t *s_compass;
+static lv_obj_t *s_ring_dir, *s_ring_speed, *s_ring_unit, *s_card[4];
+static lv_obj_t *s_gust;
+static lv_obj_t *s_fc_icon[2], *s_fc_text[2];
+
+/* What the compass draws. A copy under our own control, taken from ha_wind under its lock, so the draw callback never
+ * touches Home Assistant's data. */
+typedef struct {
+    bool valid;
+    bool calm[HA_WIND_HOURS];
+    float dir[HA_WIND_HOURS];
+    float speed[HA_WIND_HOURS];
+    float max;
+    float now_dir;                      /* -1 = calm / none */
+    uint32_t dot_color;
+    uint8_t pct;                        /* day/night darkening */
+} stick_t;
+static stick_t s_stick, s_drawn;
+
+/* The dot's colour by wind strength (km/h), as on the weather displays: light blue, green, orange, red. */
+static uint32_t strength_color(float kmh)
+{
+    if (kmh <= 11.0f) {
+        return 0x87EDE8;
+    }
+    if (kmh <= 30.0f) {
+        return 0x00D26A;
+    }
+    if (kmh <= 60.0f) {
+        return 0xFFAA2B;
+    }
+    return 0xFF3B30;
+}
+
+static void polar(int cx, int cy, float from_deg, float r, lv_point_t *p)
+{
+    float a = (from_deg - 90.0f) * (float)M_PI / 180.0f;     /* 0 = north = up, clockwise */
+    p->x = (lv_coord_t)lroundf((float)cx + cosf(a) * r);
+    p->y = (lv_coord_t)lroundf((float)cy + sinf(a) * r);
+}
+
+static void compass_draw_cb(lv_event_t *e)
+{
+    lv_draw_ctx_t *ctx = lv_event_get_draw_ctx(e);
+    lv_area_t a;
+    lv_obj_get_coords(s_compass, &a);
+    int cx = (a.x1 + a.x2) / 2, cy = (a.y1 + a.y2) / 2;
+
+    lv_draw_arc_dsc_t ring;
+    lv_draw_arc_dsc_init(&ring);
+    ring.color = lv_color_hex(ui_darken(UI_COLOR_TEXT_MUTED, s_stick.pct));
+    ring.width = 2;
+    ring.opa = LV_OPA_COVER;
+    lv_point_t c = { (lv_coord_t)cx, (lv_coord_t)cy };
+    lv_draw_arc(ctx, &ring, &c, RING_R, 0, 360);
+
+    if (!s_stick.valid) {
+        return;
+    }
+    /* The wind stick: oldest hour first so the newest line is drawn on top. */
+    if (s_stick.max > 0.0f) {
+        for (int i = 0; i < HA_WIND_HOURS; i++) {
+            if (s_stick.calm[i] || isnan(s_stick.speed[i]) || isnan(s_stick.dir[i]) || s_stick.speed[i] <= 0.0f) {
+                continue;
+            }
+            float inner = (float)RING_R - 0.56f * (float)RING_R * s_stick.speed[i] / s_stick.max;
+            lv_draw_line_dsc_t ln;
+            lv_draw_line_dsc_init(&ln);
+            int age_pct = STICK_OLDEST_PCT - (STICK_OLDEST_PCT - STICK_NEWEST_PCT) * i / (HA_WIND_HOURS - 1);
+            ln.color = lv_color_hex(ui_darken(ui_darken(STICK_GREY, (uint8_t)age_pct), s_stick.pct));
+            ln.width = 2;
+            ln.opa = LV_OPA_COVER;
+            ln.round_start = ln.round_end = 1;
+            lv_point_t p0, p1;
+            polar(cx, cy, s_stick.dir[i], (float)RING_R, &p0);
+            polar(cx, cy, s_stick.dir[i], inner, &p1);
+            lv_draw_line(ctx, &ln, &p0, &p1);
+        }
+    }
+    /* Where the wind is coming from now: a dot on the rim. */
+    if (s_stick.now_dir >= 0.0f) {
+        lv_point_t p;
+        polar(cx, cy, s_stick.now_dir, (float)RING_R, &p);
+        lv_draw_rect_dsc_t dot;
+        lv_draw_rect_dsc_init(&dot);
+        dot.bg_color = lv_color_hex(s_stick.dot_color);
+        dot.bg_opa = LV_OPA_COVER;
+        dot.radius = LV_RADIUS_CIRCLE;
+        lv_area_t da = { p.x - 8, p.y - 8, p.x + 8, p.y + 8 };
+        lv_draw_rect(ctx, &dot, &da);
+    }
+}
+
+static void details_pressed_cb(lv_event_t *e)
+{
+    (void)e;
+    ui_weather_open();
+}
+
+static void set_text(lv_obj_t *l, const char *t)
+{
+    if (strcmp(lv_label_get_text(l), t) != 0) {
+        lv_label_set_text(l, t);
+    }
+}
+
+static lv_obj_t *mk_label(lv_obj_t *parent, const lv_font_t *font)
+{
+    lv_obj_t *l = lv_label_create(parent);
+    lv_obj_set_style_text_font(l, font, 0);
+    lv_label_set_text(l, "");
+    return l;
+}
+
+lv_obj_t *ui_clock_wx_create(lv_obj_t *parent)
+{
+    s_wx = lv_obj_create(parent);
+    lv_obj_remove_style_all(s_wx);
+    lv_obj_set_size(s_wx, 800, 480);
+    lv_obj_set_pos(s_wx, 0, 0);
+    lv_obj_clear_flag(s_wx, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+
+    /* Left: icon + temperature, then three small lines. The tap-for-details area is the whole block (ui_weather_open()). */
+    s_icon = mk_label(s_wx, &gcal_font_weather_48);
+    lv_obj_align(s_icon, LV_ALIGN_TOP_LEFT, LEFT_X, 150);
+    s_temp = mk_label(s_wx, &gcal_font_temp);
+    lv_obj_align(s_temp, LV_ALIGN_TOP_LEFT, LEFT_X + 76, 146);
+    s_desc = mk_label(s_wx, &gcal_font_20);
+    lv_obj_align(s_desc, LV_ALIGN_TOP_LEFT, LEFT_X, 218);
+    s_feels = mk_label(s_wx, &gcal_font_20);
+    lv_obj_align(s_feels, LV_ALIGN_TOP_LEFT, LEFT_X, 246);
+    s_rain = mk_label(s_wx, &gcal_font_20);
+    lv_obj_align(s_rain, LV_ALIGN_TOP_LEFT, LEFT_X, 274);
+
+    /* Tap the weather - this block or the compass - for the details panel, as the classic clock's weather does (on
+     * PRESSED, for the same reason: the panel is open before the screensaver's next tick sees the touch). */
+    lv_obj_t *hit = lv_obj_create(s_wx);
+    lv_obj_remove_style_all(hit);
+    lv_obj_set_size(hit, 380, 170);
+    lv_obj_set_pos(hit, 0, 140);
+    lv_obj_clear_flag(hit, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(hit, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(hit, details_pressed_cb, LV_EVENT_PRESSED, NULL);
+
+    /* Right: the compass. */
+    s_compass = lv_obj_create(s_wx);
+    lv_obj_remove_style_all(s_compass);
+    lv_obj_set_size(s_compass, COMPASS_BOX, COMPASS_BOX);
+    lv_obj_set_pos(s_compass, COMPASS_CX - COMPASS_BOX / 2, COMPASS_CY - COMPASS_BOX / 2);
+    lv_obj_clear_flag(s_compass, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(s_compass, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(s_compass, compass_draw_cb, LV_EVENT_DRAW_MAIN_END, NULL);
+    lv_obj_add_event_cb(s_compass, details_pressed_cb, LV_EVENT_PRESSED, NULL);
+
+    static const char *const names[4] = { "N", "E", "S", "W" };
+    for (int i = 0; i < 4; i++) {
+        s_card[i] = mk_label(s_compass, &gcal_font_20);
+        lv_label_set_text(s_card[i], names[i]);
+    }
+    lv_obj_align(s_card[0], LV_ALIGN_CENTER, 0, -(RING_R + 20));
+    lv_obj_align(s_card[1], LV_ALIGN_CENTER, RING_R + 20, 0);
+    lv_obj_align(s_card[2], LV_ALIGN_CENTER, 0, RING_R + 20);
+    lv_obj_align(s_card[3], LV_ALIGN_CENTER, -(RING_R + 20), 0);
+
+    s_ring_dir = mk_label(s_compass, &gcal_font_20);
+    lv_obj_align(s_ring_dir, LV_ALIGN_CENTER, 0, -42);
+    s_ring_speed = mk_label(s_compass, &gcal_font_temp);
+    lv_obj_align(s_ring_speed, LV_ALIGN_CENTER, 0, 0);
+    s_ring_unit = mk_label(s_compass, &gcal_font_20);
+    lv_obj_align(s_ring_unit, LV_ALIGN_CENTER, 0, 42);
+
+    s_gust = mk_label(s_wx, &gcal_font_20);
+    lv_obj_align(s_gust, LV_ALIGN_TOP_MID, COMPASS_CX - 400, COMPASS_CY + RING_R + 34);
+
+    /* Bottom: today's and tomorrow's forecast, an icon and one line each. */
+    for (int i = 0; i < 2; i++) {
+        s_fc_icon[i] = mk_label(s_wx, &gcal_font_weather_24);
+        lv_obj_align(s_fc_icon[i], LV_ALIGN_TOP_LEFT, LEFT_X, 336 + i * 34);
+        s_fc_text[i] = mk_label(s_wx, &gcal_font_20);
+        lv_label_set_long_mode(s_fc_text[i], LV_LABEL_LONG_DOT);
+        lv_obj_set_width(s_fc_text[i], 800 - 2 * LEFT_X - 44);
+        lv_obj_align(s_fc_text[i], LV_ALIGN_TOP_LEFT, LEFT_X + 44, 336 + i * 34);
+    }
+    return s_wx;
+}
+
+void ui_clock_wx_set_offset(int dx, int dy)
+{
+    if (s_wx != NULL) {
+        lv_obj_set_pos(s_wx, dx, dy);
+    }
+}
+
+static bool numeric(const char *s, double *out)
+{
+    char *end = NULL;
+    double v = strtod(s, &end);
+    if (s[0] == '\0' || end == s) {
+        return false;
+    }
+    *out = v;
+    return true;
+}
+
+/* "Today  12°/24°  Mostly sunny  30% 2-5 mm" - whatever parts exist. */
+static void forecast_line(const ha_forecast_day_t *f, const char *name, char *out, size_t sz)
+{
+    int n = snprintf(out, sz, "%s  ", name);
+    if (f->lo[0] && f->hi[0]) {
+        n += snprintf(out + n, sz - n, "%s\xC2\xB0/%s\xC2\xB0  ", f->lo, f->hi);
+    } else if (f->hi[0]) {
+        n += snprintf(out + n, sz - n, "max %s\xC2\xB0  ", f->hi);
+    }
+    if (f->short_text[0]) {
+        n += snprintf(out + n, sz - n, "%s  ", f->short_text);
+    }
+    if (f->rain_chance[0]) {
+        n += snprintf(out + n, sz - n, "%s%%", f->rain_chance);
+        if (f->rain_range[0]) {
+            n += snprintf(out + n, sz - n, " %s mm", f->rain_range);
+        }
+    }
+    while (n > 0 && out[n - 1] == ' ') {
+        out[--n] = '\0';
+    }
+}
+
+void ui_clock_wx_update(uint8_t pct)
+{
+    if (s_wx == NULL) {
+        return;
+    }
+    const uint32_t text = ui_darken(WX_TEXT, pct), strong = ui_darken(WX_STRONG, pct), dim = ui_darken(WX_DIM, pct);
+    static int32_t s_last_pct = -1;
+    if (s_last_pct != pct) {
+        lv_obj_set_style_text_color(s_icon, ui_color(strong), 0);
+        lv_obj_set_style_text_color(s_temp, ui_color(strong), 0);
+        lv_obj_set_style_text_color(s_ring_speed, ui_color(strong), 0);
+        lv_obj_set_style_text_color(s_desc, ui_color(text), 0);
+        lv_obj_set_style_text_color(s_feels, ui_color(text), 0);
+        lv_obj_set_style_text_color(s_rain, ui_color(text), 0);
+        lv_obj_set_style_text_color(s_gust, ui_color(text), 0);
+        lv_obj_set_style_text_color(s_ring_dir, ui_color(text), 0);
+        lv_obj_set_style_text_color(s_ring_unit, ui_color(dim), 0);
+        for (int i = 0; i < 4; i++) {
+            lv_obj_set_style_text_color(s_card[i], ui_color(dim), 0);
+        }
+        for (int i = 0; i < 2; i++) {
+            lv_obj_set_style_text_color(s_fc_icon[i], ui_color(strong), 0);
+            lv_obj_set_style_text_color(s_fc_text[i], ui_color(text), 0);
+        }
+        s_last_pct = pct;
+    }
+
+    char buf[160];
+
+    /* Current conditions. */
+    ha_weather_t wx;
+    if (ha_weather_get(&wx)) {
+        bool night = wx.night >= 0 ? (wx.night == 1) : ui_weather_is_night();
+        set_text(s_icon, ui_weather_glyph(wx.cond, night));
+        float t = fabsf(wx.temp_c) < 0.05f ? 0.0f : wx.temp_c;
+        snprintf(buf, sizeof(buf), "%.1f\xC2\xB0" "C", (double)t);
+        set_text(s_temp, buf);
+        set_text(s_desc, wx.desc);
+    } else {
+        set_text(s_icon, "");
+        set_text(s_temp, "");
+        set_text(s_desc, "");
+    }
+
+    /* From the details: feels-like, rain, pressure, wind speed and gust, and the two forecast days. */
+    char feels[48] = "", rain[64] = "", speed[16] = "", unit[12] = "", wdir[24] = "", gust[64] = "";
+    char fc[2][160] = { "", "" };
+    const char *fc_icon[2] = { "", "" };
+    const ha_weather_details_t *d = ha_weather_details_acquire();
+    if (d != NULL) {
+        if (d->feels.value[0]) {
+            snprintf(feels, sizeof(feels), "Feels like %s%s", d->feels.value, d->feels.unit);
+        }
+        int n = 0;
+        if (d->rain.value[0]) {
+            n = snprintf(rain, sizeof(rain), "Rain %s %s", d->rain.value, d->rain.unit);
+        }
+        if (d->pressure.value[0]) {
+            snprintf(rain + n, sizeof(rain) - n, "%s%s %s", n ? "   " : "", d->pressure.value, d->pressure.unit);
+        }
+        double v;
+        if (numeric(d->wind.value, &v)) {
+            snprintf(speed, sizeof(speed), v < 10.0 ? "%.1f" : "%.0f", v);
+            snprintf(unit, sizeof(unit), "%s", d->wind.unit);
+        }
+        snprintf(wdir, sizeof(wdir), "%s", d->wdir.value);
+        if (d->gust.value[0]) {
+            snprintf(gust, sizeof(gust), "Gusting %s %s", d->gust.value, d->gust.unit);
+        }
+        bool night = ui_weather_is_night();
+        forecast_line(&d->days[0], "Today", fc[0], sizeof(fc[0]));
+        forecast_line(&d->days[1], "Tomorrow", fc[1], sizeof(fc[1]));
+        fc_icon[0] = ui_weather_glyph(d->days[0].icon, night);
+        fc_icon[1] = ui_weather_glyph(d->days[1].icon, false);
+    }
+    ha_weather_details_release();
+    set_text(s_feels, feels);
+    set_text(s_rain, rain);
+    set_text(s_ring_speed, speed);
+    set_text(s_ring_unit, unit);
+    for (int i = 0; i < 2; i++) {
+        set_text(s_fc_icon[i], fc_icon[i]);
+        set_text(s_fc_text[i], fc[i]);
+    }
+
+    /* The wind history, for the stick and the dot. */
+    stick_t next;
+    memset(&next, 0, sizeof(next));
+    next.now_dir = -1.0f;
+    next.pct = pct;
+    const ha_wind_t *w = ha_wind_acquire();
+    char trend[40] = "";
+    if (w != NULL && w->dir_ok) {
+        next.valid = true;
+        for (int i = 0; i < HA_WIND_HOURS; i++) {
+            next.calm[i] = w->hr_calm[i];
+            next.dir[i] = w->hr_dir[i];
+            next.speed[i] = w->hr_speed[i];
+            if (!isnan(w->hr_speed[i]) && w->hr_speed[i] > next.max) {
+                next.max = w->hr_speed[i];
+            }
+        }
+        next.now_dir = w->now_dir;
+        next.dot_color = ui_darken(strength_color(w->now_speed), pct);
+        if (w->now_dir >= 0.0f) {
+            snprintf(wdir, sizeof(wdir), "%s", wind_compass16(w->now_dir));
+        }
+        if (w->trend >= 0.0f) {
+            snprintf(trend, sizeof(trend), "Trending %s", wind_compass16(w->trend));
+        }
+    }
+    ha_wind_release();
+    set_text(s_ring_dir, wdir);
+    snprintf(buf, sizeof(buf), "%s%s%s", gust, (gust[0] && trend[0]) ? "   " : "", trend);
+    set_text(s_gust, buf);
+    lv_obj_update_layout(s_gust);
+    lv_obj_align(s_gust, LV_ALIGN_TOP_LEFT, COMPASS_CX - lv_obj_get_width(s_gust) / 2, COMPASS_CY + RING_R + 34);
+
+    memcpy(&s_stick, &next, sizeof(s_stick));
+    if (memcmp(&s_stick, &s_drawn, sizeof(s_stick)) != 0) {
+        memcpy(&s_drawn, &s_stick, sizeof(s_drawn));
+        lv_obj_invalidate(s_compass);
+    }
+}

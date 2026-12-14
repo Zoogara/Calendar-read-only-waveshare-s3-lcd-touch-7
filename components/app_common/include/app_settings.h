@@ -107,6 +107,11 @@ typedef struct {
      * with AM/PM (the default), true = 24-hour. See time_fmt.h. */
     bool clock_24h;
 
+    /* Which face the ambient clock has (config page -> Ambient clock style): 0 = the big classic clock (the default),
+     * 1 = a smaller clock with a weather summary and wind compass (see calendar_ui/ui_clock_wx.c). Changing it restarts
+     * the display like the other settings. */
+    uint8_t clock_style;
+
     /* How many days around "now" to keep fetched/cached (see
      * gcal_refresh_all()'s window_past_days/window_future_days) - wide
      * enough that paging around in month/week view doesn't need a fresh

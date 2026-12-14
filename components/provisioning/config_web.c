@@ -548,6 +548,11 @@ static esp_err_t root_get_handler(httpd_req_t *req)
         "<option value='0'%s>12-hour (2:35 PM)</option>"
         "<option value='1'%s>24-hour (14:35)</option>"
         "</select>"
+        "<label>Ambient clock style</label>"
+        "<select name='clock_style'>"
+        "<option value='0'%s>Classic - big clock</option>"
+        "<option value='1'%s>Clock, weather and wind compass (needs Home Assistant weather)</option>"
+        "</select>"
         "<label>Screen timeout (seconds, 0 = never sleep)</label>"
         "<input type='number' name='screen_timeout_s' value='%u' min='0'>"
         "<label>Week/day view hour range (hours 0-24, whatever the time format)</label>"
@@ -603,6 +608,7 @@ static esp_err_t root_get_handler(httpd_req_t *req)
         "</div>"
         "</form>",
         s_cfg->clock_24h ? "" : " selected", s_cfg->clock_24h ? " selected" : "",
+        s_cfg->clock_style == 1 ? "" : " selected", s_cfg->clock_style == 1 ? " selected" : "",
         (unsigned)s_cfg->screen_timeout_s, (unsigned)s_cfg->view_start_hour, (unsigned)s_cfg->view_end_hour,
         (unsigned)s_cfg->fetch_past_days, (unsigned)s_cfg->fetch_future_days,
         (unsigned)s_cfg->read_later_days,
@@ -694,6 +700,9 @@ static esp_err_t save_post_handler(httpd_req_t *req)
     }
     if (form_get(body, "clock_24h", num, sizeof(num))) {
         s_cfg->clock_24h = (strtol(num, NULL, 10) != 0);
+    }
+    if (form_get(body, "clock_style", num, sizeof(num))) {
+        s_cfg->clock_style = (strtol(num, NULL, 10) == 1) ? 1 : 0;
     }
     uint8_t new_start = s_cfg->view_start_hour, new_end = s_cfg->view_end_hour;
     if (form_get(body, "view_start_hour", num, sizeof(num))) {

@@ -40,6 +40,11 @@ extern const lv_font_t gcal_font_ampm;
  * see gcal_font_clock.c's header comment. Used only by ui_clock.c. */
 extern const lv_font_t gcal_font_clock;
 
+/* The "clock and weather" ambient clock face's fonts (ui_clock.c, ui_clock_wx.c): the clock digits at 104 px, and a
+ * 60 px set of digits, "." "-" and the degree sign and "C", for the temperature and wind speed. */
+extern const lv_font_t gcal_font_clock_md;
+extern const lv_font_t gcal_font_temp;
+
 /* One glyph only - FontAwesome 5 Solid's "clock" icon (U+F017), for the
  * ambient-clock toggle button in calendar_ui.c's top bar. See
  * gcal_font_icon_clock.c's header comment for why this needed its own
@@ -210,6 +215,14 @@ lv_obj_t *ui_clock_create(lv_obj_t *parent);
  * function's concern: ui_screensaver.c decides when to show the clock at
  * all based on presence, this just renders it while it's showing. */
 void ui_clock_update(void);
+
+/* The "clock and weather" face (ui_clock_wx.c), built by ui_clock_create() only when the config page's Ambient clock
+ * style is that one. Create makes the weather summary and wind compass as a full-screen child of the clock overlay;
+ * update (once a second, from ui_clock_update()) refreshes it, `pct` being the day/night darkening; set_offset applies
+ * the clock's anti-burn-in nudge. */
+lv_obj_t *ui_clock_wx_create(lv_obj_t *parent);
+void ui_clock_wx_update(uint8_t pct);
+void ui_clock_wx_set_offset(int dx, int dy);
 
 /* --- event reminder pop-over (implemented in ui_reminder.c) - shows a
  * timed event's details starting 15 minutes before it's due --- */

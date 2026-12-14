@@ -193,6 +193,17 @@ bool ui_weather_is_night(void)
  * level; worked out from the fonts in ui_clock_create(). */
 #define DATE_X 24
 
+/* The "clock and weather" face (ui_clock_wx.c; config page -> Ambient clock style): the same clock and date, in a
+ * smaller font and up in the top left, with the weather summary and wind compass (ui_clock_wx.c) below and beside
+ * them. The classic weather row in the top right is not used then. */
+#define WX_CLOCK_X 24
+#define WX_CLOCK_Y 0
+#define WX_DATE_Y  106
+static bool wx_style(void)
+{
+    return ui_get_cfg()->clock_style == 1;
+}
+
 /* Where the reminder bell goes when the bottom-left corner holds a feed icon. */
 #define FEED_BELL_X 170
 static lv_coord_t s_date_y = WEATHER_Y;
@@ -244,11 +255,17 @@ lv_obj_t *ui_clock_create(lv_obj_t *parent)
     lv_obj_clear_flag(s_row, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_flex_flow(s_row, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(s_row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_align(s_row, LV_ALIGN_CENTER, 0, 0);
+    const bool wx = wx_style();
+    const lv_font_t *clock_font = wx ? &gcal_font_clock_md : &gcal_font_clock;
+    if (wx) {
+        lv_obj_align(s_row, LV_ALIGN_TOP_LEFT, WX_CLOCK_X, WX_CLOCK_Y);
+    } else {
+        lv_obj_align(s_row, LV_ALIGN_CENTER, 0, 0);
+    }
 
     s_hh_label = lv_label_create(s_row);
     lv_label_set_recolor(s_hh_label, true);
-    lv_obj_set_style_text_font(s_hh_label, &gcal_font_clock, 0);
+    lv_obj_set_style_text_font(s_hh_label, clock_font, 0);
 
     /* No size styling needed - see file header comment for why the flex
      * row's own cross-axis centring plus the font's naturally-smaller
@@ -264,14 +281,14 @@ lv_obj_t *ui_clock_create(lv_obj_t *parent)
      * post-layout visual shift, so it doesn't hit whatever broke the
      * transform approach. */
     s_colon_label = lv_label_create(s_row);
-    lv_obj_set_style_text_font(s_colon_label, &gcal_font_clock, 0);
+    lv_obj_set_style_text_font(s_colon_label, clock_font, 0);
     lv_obj_set_style_text_color(s_colon_label, ui_color(UI_COLOR_TEXT_MUTED), 0);
-    lv_obj_set_style_pad_bottom(s_colon_label, 10, 0);
+    lv_obj_set_style_pad_bottom(s_colon_label, wx ? 6 : 10, 0);
     lv_label_set_text(s_colon_label, ":");
 
     s_mm_label = lv_label_create(s_row);
     lv_label_set_recolor(s_mm_label, true);
-    lv_obj_set_style_text_font(s_mm_label, &gcal_font_clock, 0);
+    lv_obj_set_style_text_font(s_mm_label, clock_font, 0);
 
     /* 12-hour style: "AM"/"PM" inline after the minutes. gcal_font_clock only has the digits and
      * ":" (see its header), so this is a separate label in gcal_font_ampm (22px, just A/M/P). The
@@ -281,8 +298,8 @@ lv_obj_t *ui_clock_create(lv_obj_t *parent)
     s_ampm_label = lv_label_create(s_row);
     lv_obj_set_style_text_font(s_ampm_label, &gcal_font_ampm, 0);
     lv_obj_set_style_text_color(s_ampm_label, ui_color(UI_COLOR_TEXT_MUTED), 0);
-    lv_obj_set_style_pad_left(s_ampm_label, 10, 0);
-    lv_obj_set_style_pad_top(s_ampm_label, 100, 0);
+    lv_obj_set_style_pad_left(s_ampm_label, wx ? 8 : 10, 0);
+    lv_obj_set_style_pad_top(s_ampm_label, wx ? 56 : 100, 0);
     lv_obj_add_flag(s_ampm_label, LV_OBJ_FLAG_HIDDEN);
 
     /* Small "a reminder's pending" indicator (see ui_reminder.c) - a
@@ -394,6 +411,14 @@ lv_obj_t *ui_clock_create(lv_obj_t *parent)
     s_weather_label = lv_label_create(s_weather_row);
     lv_obj_set_style_text_font(s_weather_label, &gcal_font_20, 0);
     lv_label_set_text(s_weather_label, "");
+
+    if (wx) {
+        /* The weather summary and compass replace the top-right weather row; the date sits under the smaller clock. */
+        lv_obj_add_flag(s_weather_row, LV_OBJ_FLAG_HIDDEN);
+        s_date_y = WX_DATE_Y;
+        lv_obj_align(s_date_label, LV_ALIGN_TOP_LEFT, DATE_X, s_date_y);
+        ui_clock_wx_create(s_cont);
+    }
 
     return s_cont;
 }
@@ -557,10 +582,15 @@ void ui_clock_update(void)
         lv_obj_add_flag(s_bell_label, LV_OBJ_FLAG_HIDDEN);
     }
 
+    /* The "clock and weather" face draws its own weather (ui_clock_wx.c); the classic top-right row is hidden then. */
+    const bool wface = wx_style();
+    if (wface) {
+        ui_clock_wx_update(pct);
+    }
     ha_weather_t wx;
     char wx_buf[64] = "";
     const char *wx_icon = "";
-    if (ha_weather_get(&wx)) {
+    if (!wface && ha_weather_get(&wx)) {
         /* Day/night from HA's sun.sun; the clock's own day hours if that
          * wasn't available. */
         bool night = wx.night >= 0 ? (wx.night == 1) : !is_daytime;
@@ -594,7 +624,12 @@ void ui_clock_update(void)
     int jitter_idx = (lv_tick_get() / JITTER_PERIOD_MS) % (sizeof(s_jitter) / sizeof(s_jitter[0]));
     static int s_last_jitter_idx = -1;
     if (jitter_idx != s_last_jitter_idx) {
-        lv_obj_align(s_row, LV_ALIGN_CENTER, s_jitter[jitter_idx][0], s_jitter[jitter_idx][1]);
+        if (wface) {
+            lv_obj_align(s_row, LV_ALIGN_TOP_LEFT, WX_CLOCK_X + s_jitter[jitter_idx][0], WX_CLOCK_Y + s_jitter[jitter_idx][1]);
+            ui_clock_wx_set_offset(s_jitter[jitter_idx][0], s_jitter[jitter_idx][1]);
+        } else {
+            lv_obj_align(s_row, LV_ALIGN_CENTER, s_jitter[jitter_idx][0], s_jitter[jitter_idx][1]);
+        }
         lv_obj_align(s_date_label, LV_ALIGN_TOP_LEFT,
                      DATE_X + s_jitter[jitter_idx][0], s_date_y + s_jitter[jitter_idx][1]);
         lv_obj_align(s_weather_row, LV_ALIGN_TOP_RIGHT,

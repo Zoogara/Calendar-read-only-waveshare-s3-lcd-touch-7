@@ -589,6 +589,21 @@ at the top right, a weather icon and the outside temperature (e.g.
 weather comes from Home Assistant's REST API over plain `http://` on the
 local network, read by `components/ha_weather/` after each calendar sync.
 
+**Clock and weather face.** An alternative ambient clock, chosen on the config page (*Other* -> *Ambient clock
+style*; the classic big clock is the default). A smaller clock, still readable across the room, sits top left with the
+date under it, and the front page of the weather displays (`weather-lcd7`) fills the rest: the condition icon and
+temperature, the description, feels-like, rain and pressure on the left, and a **wind compass** on the right. The
+compass shows the speed in the middle, a dot on the rim where the wind is coming from now (coloured by strength:
+light blue, green, orange, red above 11, 30 and 60 km/h), and the **wind stick** - a short line from the rim inwards
+for each of the last 24 hours, pointing where the wind came from and reaching further in the stronger it blew, the
+older hours dimmer. Gust and the recent trend are under it, and today's and tomorrow's forecast across the bottom.
+It reads only what the weather panel already fetches (current reading, details, 24-hour wind history), so it adds no
+requests to Home Assistant, and tapping the weather or compass opens the same details panel. Alerts (air quality,
+carbon monoxide), the bell and the news-feed icons work as on the classic clock. The face lives in
+`components/calendar_ui/ui_clock_wx.c` and is only built when selected; saving the setting restarts the display.
+
+![Clock and weather face](docs/clock_weather.png)
+
 What it reads:
 
 - **Temperature sensor** (required - the weather stays off while it is blank;
@@ -969,6 +984,11 @@ anything sensitive - the config web page (its own password) is unaffected.
   clock's font (`gcal_font_clock`) only has digits and ":", so in 12-hour style
   its AM/PM is a separate small label in the 20px font. A change restarts the
   device, so nothing re-formats live.
+- **Ambient clock style**: `clock_style` in `app_settings_t` (0 = classic, 1 = clock, weather and wind compass; absent
+  or any other value = classic), set on the config page (*Other* -> Ambient clock style). The second face uses
+  `gcal_font_clock_md` (104px digits and ":") and `gcal_font_temp` (60px digits, ".", "-", the degree sign and "C"),
+  both generated with `npx lv_font_conv` from the bundled Montserrat-Medium like `gcal_font_clock` (the options are in
+  each file's header). `tools/screenshots` renders it with `./render out wx`.
 - **Week/Day hour range**: `view_start_hour`/`view_end_hour` in the setup
   portal or settings dialog (default 6am-10pm). The same two hours also
   decide the ambient clock's day/night colour boundary (see "Idle

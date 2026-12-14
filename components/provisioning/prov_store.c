@@ -28,6 +28,7 @@ static cJSON *settings_to_json(const app_settings_t *cfg)
     cJSON_AddNumberToObject(root, "view_start_hour", cfg->view_start_hour);
     cJSON_AddNumberToObject(root, "view_end_hour", cfg->view_end_hour);
     cJSON_AddNumberToObject(root, "clock_24h", cfg->clock_24h ? 1 : 0);
+    cJSON_AddNumberToObject(root, "clock_style", cfg->clock_style);
     cJSON_AddNumberToObject(root, "fetch_past_days", cfg->fetch_past_days);
     cJSON_AddNumberToObject(root, "fetch_future_days", cfg->fetch_future_days);
     cJSON_AddNumberToObject(root, "read_later_days", cfg->read_later_days);
@@ -143,6 +144,8 @@ static void json_to_settings(cJSON *root, app_settings_t *out)
 
     j = cJSON_GetObjectItemCaseSensitive(root, "clock_24h");
     out->clock_24h = cJSON_IsNumber(j) && j->valuedouble != 0;     /* absent (older settings): 12-hour */
+    j = cJSON_GetObjectItemCaseSensitive(root, "clock_style");
+    out->clock_style = (cJSON_IsNumber(j) && j->valuedouble == 1) ? 1 : 0;   /* absent or unknown: the classic clock */
 
     j = cJSON_GetObjectItemCaseSensitive(root, "fetch_past_days");
     out->fetch_past_days = (cJSON_IsNumber(j) && j->valuedouble >= 0 && j->valuedouble <= 90)
