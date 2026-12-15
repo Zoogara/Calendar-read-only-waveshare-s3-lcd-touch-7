@@ -34,9 +34,9 @@
 /* Geometry (800x480 panel). The compass is a square object centred at (COMPASS_CX, COMPASS_CY); the ring has radius
  * RING_R and the N/E/S/W letters sit just outside it. */
 #define LEFT_X        24
-#define COMPASS_CX    600
-#define COMPASS_CY    168
-#define RING_R        104
+#define COMPASS_CX    620
+#define COMPASS_CY    176
+#define RING_R        86
 #define COMPASS_BOX   (2 * (RING_R + 36))
 #define WX_TEXT       0xBDC1C6          /* the weather text: lighter than the classic clock's, to read across a room */
 #define WX_STRONG     0xE8EAED          /* temperature and wind speed */
@@ -171,22 +171,22 @@ lv_obj_t *ui_clock_wx_create(lv_obj_t *parent)
 
     /* Left: icon + temperature, then three small lines. The tap-for-details area is the whole block (ui_weather_open()). */
     s_icon = mk_label(s_wx, &gcal_font_weather_48);
-    lv_obj_align(s_icon, LV_ALIGN_TOP_LEFT, LEFT_X, 150);
+    lv_obj_align(s_icon, LV_ALIGN_TOP_LEFT, LEFT_X, 166);
     s_temp = mk_label(s_wx, &gcal_font_temp);
-    lv_obj_align(s_temp, LV_ALIGN_TOP_LEFT, LEFT_X + 76, 146);
+    lv_obj_align(s_temp, LV_ALIGN_TOP_LEFT, LEFT_X + 72, 166);
     s_desc = mk_label(s_wx, &gcal_font_20);
-    lv_obj_align(s_desc, LV_ALIGN_TOP_LEFT, LEFT_X, 218);
+    lv_obj_align(s_desc, LV_ALIGN_TOP_LEFT, LEFT_X, 226);
     s_feels = mk_label(s_wx, &gcal_font_20);
-    lv_obj_align(s_feels, LV_ALIGN_TOP_LEFT, LEFT_X, 246);
+    lv_obj_align(s_feels, LV_ALIGN_TOP_LEFT, LEFT_X, 254);
     s_rain = mk_label(s_wx, &gcal_font_20);
-    lv_obj_align(s_rain, LV_ALIGN_TOP_LEFT, LEFT_X, 274);
+    lv_obj_align(s_rain, LV_ALIGN_TOP_LEFT, LEFT_X, 282);
 
     /* Tap the weather - this block or the compass - for the details panel, as the classic clock's weather does (on
      * PRESSED, for the same reason: the panel is open before the screensaver's next tick sees the touch). */
     lv_obj_t *hit = lv_obj_create(s_wx);
     lv_obj_remove_style_all(hit);
     lv_obj_set_size(hit, 380, 170);
-    lv_obj_set_pos(hit, 0, 140);
+    lv_obj_set_pos(hit, 0, 150);
     lv_obj_clear_flag(hit, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_flag(hit, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(hit, details_pressed_cb, LV_EVENT_PRESSED, NULL);
@@ -212,11 +212,11 @@ lv_obj_t *ui_clock_wx_create(lv_obj_t *parent)
     lv_obj_align(s_card[3], LV_ALIGN_CENTER, -(RING_R + 20), 0);
 
     s_ring_dir = mk_label(s_compass, &gcal_font_20);
-    lv_obj_align(s_ring_dir, LV_ALIGN_CENTER, 0, -42);
+    lv_obj_align(s_ring_dir, LV_ALIGN_CENTER, 0, -34);
     s_ring_speed = mk_label(s_compass, &gcal_font_temp);
     lv_obj_align(s_ring_speed, LV_ALIGN_CENTER, 0, 0);
     s_ring_unit = mk_label(s_compass, &gcal_font_20);
-    lv_obj_align(s_ring_unit, LV_ALIGN_CENTER, 0, 42);
+    lv_obj_align(s_ring_unit, LV_ALIGN_CENTER, 0, 34);
 
     s_gust = mk_label(s_wx, &gcal_font_20);
     lv_obj_align(s_gust, LV_ALIGN_TOP_MID, COMPASS_CX - 400, COMPASS_CY + RING_R + 34);
@@ -224,11 +224,11 @@ lv_obj_t *ui_clock_wx_create(lv_obj_t *parent)
     /* Bottom: today's and tomorrow's forecast, an icon and one line each. */
     for (int i = 0; i < 2; i++) {
         s_fc_icon[i] = mk_label(s_wx, &gcal_font_weather_24);
-        lv_obj_align(s_fc_icon[i], LV_ALIGN_TOP_LEFT, LEFT_X, 336 + i * 34);
+        lv_obj_align(s_fc_icon[i], LV_ALIGN_TOP_LEFT, LEFT_X, 332 + i * 32);
         s_fc_text[i] = mk_label(s_wx, &gcal_font_20);
         lv_label_set_long_mode(s_fc_text[i], LV_LABEL_LONG_DOT);
         lv_obj_set_width(s_fc_text[i], 800 - 2 * LEFT_X - 44);
-        lv_obj_align(s_fc_text[i], LV_ALIGN_TOP_LEFT, LEFT_X + 44, 336 + i * 34);
+        lv_obj_align(s_fc_text[i], LV_ALIGN_TOP_LEFT, LEFT_X + 44, 332 + i * 32);
     }
     return s_wx;
 }

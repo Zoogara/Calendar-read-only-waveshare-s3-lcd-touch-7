@@ -197,8 +197,8 @@ bool ui_weather_is_night(void)
  * smaller font and up in the top left, with the weather summary and wind compass (ui_clock_wx.c) below and beside
  * them. The classic weather row in the top right is not used then. */
 #define WX_CLOCK_X 24
-#define WX_CLOCK_Y 0
-#define WX_DATE_Y  106
+#define WX_CLOCK_Y 8
+#define WX_DATE_Y  134
 static bool wx_style(void)
 {
     return ui_get_cfg()->clock_style == 1;
@@ -283,7 +283,7 @@ lv_obj_t *ui_clock_create(lv_obj_t *parent)
     s_colon_label = lv_label_create(s_row);
     lv_obj_set_style_text_font(s_colon_label, clock_font, 0);
     lv_obj_set_style_text_color(s_colon_label, ui_color(UI_COLOR_TEXT_MUTED), 0);
-    lv_obj_set_style_pad_bottom(s_colon_label, wx ? 6 : 10, 0);
+    lv_obj_set_style_pad_bottom(s_colon_label, wx ? 8 : 10, 0);
     lv_label_set_text(s_colon_label, ":");
 
     s_mm_label = lv_label_create(s_row);
@@ -298,8 +298,8 @@ lv_obj_t *ui_clock_create(lv_obj_t *parent)
     s_ampm_label = lv_label_create(s_row);
     lv_obj_set_style_text_font(s_ampm_label, &gcal_font_ampm, 0);
     lv_obj_set_style_text_color(s_ampm_label, ui_color(UI_COLOR_TEXT_MUTED), 0);
-    lv_obj_set_style_pad_left(s_ampm_label, wx ? 8 : 10, 0);
-    lv_obj_set_style_pad_top(s_ampm_label, wx ? 56 : 100, 0);
+    lv_obj_set_style_pad_left(s_ampm_label, wx ? 10 : 10, 0);
+    lv_obj_set_style_pad_top(s_ampm_label, wx ? 70 : 100, 0);
     lv_obj_add_flag(s_ampm_label, LV_OBJ_FLAG_HIDDEN);
 
     /* Small "a reminder's pending" indicator (see ui_reminder.c) - a

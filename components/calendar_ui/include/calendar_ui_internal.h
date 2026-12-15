@@ -40,8 +40,8 @@ extern const lv_font_t gcal_font_ampm;
  * see gcal_font_clock.c's header comment. Used only by ui_clock.c. */
 extern const lv_font_t gcal_font_clock;
 
-/* The "clock and weather" ambient clock face's fonts (ui_clock.c, ui_clock_wx.c): the clock digits at 104 px, and a
- * 60 px set of digits, "." "-" and the degree sign and "C", for the temperature and wind speed. */
+/* The "clock and weather" ambient clock face's fonts (ui_clock.c, ui_clock_wx.c): the clock digits at 128 px, and a
+ * 48 px set of digits, "." "-" and the degree sign and "C", for the temperature and wind speed. */
 extern const lv_font_t gcal_font_clock_md;
 extern const lv_font_t gcal_font_temp;
 

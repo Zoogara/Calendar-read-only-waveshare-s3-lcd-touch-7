@@ -986,7 +986,7 @@ anything sensitive - the config web page (its own password) is unaffected.
   device, so nothing re-formats live.
 - **Ambient clock style**: `clock_style` in `app_settings_t` (0 = classic, 1 = clock, weather and wind compass; absent
   or any other value = classic), set on the config page (*Other* -> Ambient clock style). The second face uses
-  `gcal_font_clock_md` (104px digits and ":") and `gcal_font_temp` (60px digits, ".", "-", the degree sign and "C"),
+  `gcal_font_clock_md` (128px digits and ":") and `gcal_font_temp` (48px digits, ".", "-", the degree sign and "C"),
   both generated with `npx lv_font_conv` from the bundled Montserrat-Medium like `gcal_font_clock` (the options are in
   each file's header). `tools/screenshots` renders it with `./render out wx`.
 - **Week/Day hour range**: `view_start_hour`/`view_end_hour` in the setup
