@@ -37,7 +37,7 @@
  * RING_R and the N/E/S/W letters sit just outside it. */
 #define LEFT_X        24
 #define COMPASS_CX    620
-#define COMPASS_CY    160
+#define COMPASS_CY    150
 #define RING_R        80
 #define COMPASS_BOX   (2 * (RING_R + 36))
 #define WX_TEXT       0xBDC1C6          /* the weather text: lighter than the classic clock's, to read across a room */
@@ -187,7 +187,7 @@ lv_obj_t *ui_clock_wx_create(lv_obj_t *parent)
     s_icon = mk_label(s_wx, &gcal_font_weather_48);
     lv_obj_align(s_icon, LV_ALIGN_TOP_LEFT, LEFT_X, 166);
     s_temp = mk_label(s_wx, &gcal_font_temp);
-    lv_obj_align(s_temp, LV_ALIGN_TOP_LEFT, LEFT_X + 72, 166);
+    lv_obj_align(s_temp, LV_ALIGN_TOP_LEFT, LEFT_X + 72, 187);
     s_desc = mk_label(s_wx, &gcal_font_20);
     lv_obj_align(s_desc, LV_ALIGN_TOP_LEFT, LEFT_X, 226);
     s_feels = mk_label(s_wx, &gcal_font_20);
@@ -232,7 +232,7 @@ lv_obj_t *ui_clock_wx_create(lv_obj_t *parent)
     s_ring_unit = mk_label(s_compass, &gcal_font_20);
     lv_obj_align(s_ring_unit, LV_ALIGN_CENTER, 0, 34);
 
-    s_gust = mk_label(s_wx, &gcal_font_20);
+    s_gust = mk_label(s_wx, &gcal_font_18);
     lv_obj_align(s_gust, LV_ALIGN_TOP_MID, COMPASS_CX - 400, COMPASS_CY + RING_R + 34);
 
     /* Bottom: today's and tomorrow's forecast, an icon and one line each. */

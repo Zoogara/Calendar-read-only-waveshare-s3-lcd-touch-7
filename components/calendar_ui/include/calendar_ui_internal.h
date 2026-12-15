@@ -44,6 +44,8 @@ extern const lv_font_t gcal_font_clock;
  * 48 px set of digits, "." "-" and the degree sign and "C", for the temperature and wind speed. */
 extern const lv_font_t gcal_font_clock_md;
 extern const lv_font_t gcal_font_temp;
+/* Printable ASCII at 18 px, for the gust and trend line under the compass (ui_clock_wx.c). */
+extern const lv_font_t gcal_font_18;
 
 /* One glyph only - FontAwesome 5 Solid's "clock" icon (U+F017), for the
  * ambient-clock toggle button in calendar_ui.c's top bar. See
