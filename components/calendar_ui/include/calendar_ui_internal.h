@@ -254,6 +254,9 @@ bool ui_reminder_has_pending(void);
 
 /* --- display settings dialog (implemented in ui_settings_dialog.c) --- */
 void ui_settings_dialog_show(void);
+/* Flips the ambient clock face (classic <-> clock with weather) at once, with no restart, and saves the setting in the
+ * background. Called from the gear menu (calendar_ui.c). */
+void ui_settings_toggle_clock_face(void);
 
 #ifdef __cplusplus
 }

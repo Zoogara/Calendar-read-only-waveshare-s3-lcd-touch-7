@@ -12,7 +12,7 @@
  *
  * Everything comes from what ha_weather already fetches for the weather panel (the current reading, the details
  * and the 24-hour wind history), so this face costs no extra Home Assistant requests. It is only built when the
- * style is selected (ui_clock_set_style() builds or deletes it live when the Display Settings switch is flipped, and a
+ * style is selected (ui_clock_set_style() builds or deletes it live when the gear menu's clock button is tapped, and a
  * change on the config page restarts the display), so a classic-clock display carries none of it. A reading that's missing or stale just leaves its place blank.
  *
  * Redraw is kept to what changed: labels are only touched when their text differs, and the compass is only

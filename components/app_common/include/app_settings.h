@@ -109,7 +109,7 @@ typedef struct {
 
     /* Which face the ambient clock has (config page -> Ambient clock style): 0 = the big classic clock (the default),
      * 1 = a smaller clock with a weather summary and wind compass (see calendar_ui/ui_clock_wx.c). Changed live, with no
-     * restart, by the Display Settings switch (ui_clock_set_style()); a change on the config page restarts the display
+     * restart, by the gear menu's clock button (ui_clock_set_style()); a change on the config page restarts the display
      * like the other settings. */
     uint8_t clock_style;
 

@@ -601,7 +601,7 @@ weather panel's "Last 24 hours" graph, from the same history, with its Y range a
 tomorrow's forecast along the bottom left.
 It reads only what the weather panel already fetches (current reading, details, 24-hour wind history), so it adds no
 requests to Home Assistant, and tapping the weather or compass opens the same details panel. The face can also be
-switched from the display itself: **gear -> Display -> Clock with weather** applies at once with no restart (the clock
+switched from the display itself: the **Weather clock** / **Classic clock** button in the gear menu applies at once with no restart (the clock
 overlay's contents are rebuilt in place by `ui_clock_set_style()`) and is saved in the background. Alerts (air quality,
 carbon monoxide), the bell and the news-feed icons work as on the classic clock. The face lives in
 `components/calendar_ui/ui_clock_wx.c` and is only built when selected; a change on the config page restarts the display, the on-device switch does not.

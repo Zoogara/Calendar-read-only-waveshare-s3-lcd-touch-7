@@ -169,7 +169,7 @@ static void today_btn_event_cb(lv_event_t *e)
  * one msgbox row have much less width each than the two-button dialogs
  * elsewhere in this file, and longer text overflowed them (same class of
  * issue as the earlier "Reset & Setup" button fix). */
-static const char *s_settings_menu_btns[] = {"Display", "Setup", "Update", "Cancel", ""};
+static const char *s_settings_menu_btns[] = {"Display", "", "Setup", "Update", "Cancel", ""};   /* [1] is set when the menu opens (settings_btn_cb) */
 static const char *s_reconfigure_btns[] = {"Cancel", "Reset", ""};
 static const char *s_ota_confirm_btns[] = {"Cancel", "Update", ""};
 
@@ -246,7 +246,9 @@ static void settings_menu_cb(lv_event_t *e)
 
     if (btn_id == 0) { /* "Display" */
         ui_settings_dialog_show();
-    } else if (btn_id == 1) { /* "Setup" */
+    } else if (btn_id == 1) { /* "Weather clock" / "Classic clock": flip the ambient clock face, no restart */
+        ui_settings_toggle_clock_face();
+    } else if (btn_id == 2) { /* "Setup" */
         lv_obj_t *confirm = lv_msgbox_create(NULL, "Reconfigure device?",
             "This erases the saved Wi-Fi and calendar settings and restarts "
             "into setup mode. You'll need to reconnect via the Wi-Fi portal "
@@ -255,7 +257,7 @@ static void settings_menu_cb(lv_event_t *e)
         lv_obj_set_width(confirm, 420);
         lv_obj_center(confirm);
         lv_obj_add_event_cb(confirm, reconfigure_confirm_cb, LV_EVENT_VALUE_CHANGED, NULL);
-    } else if (btn_id == 2) { /* "Update" */
+    } else if (btn_id == 3) { /* "Update" */
         if (s_cfg->ota_url[0] == '\0') {
             lv_obj_t *info = lv_msgbox_create(NULL, "No update URL set",
                 "Set a firmware update URL from the Wi-Fi setup portal (gear "
@@ -365,20 +367,25 @@ static void settings_menu_info(char *out, size_t sz)
              "Uptime:  %s\n"
              "Firmware:  %s\n"
              "Internal memory:  %u KB free, largest block %u KB\n"
-             "Last sync:  %s",
+             "Last sync:  %s\n"
+             "Clock face:  %s",
              w.ip[0] ? w.ip : "-", wifi, up, esp_app_get_description()->version,
              (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024),
-             (unsigned)(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) / 1024), sync);
+             (unsigned)(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) / 1024), sync,
+             ui_get_cfg()->clock_style == 1 ? "clock with weather" : "classic");
 }
 
 static void settings_btn_cb(lv_event_t *e)
 {
     (void)e;
-    char info[384];   /* worst case: ip 15 + wifi 63 + uptime 31 + version 31 + sync 47 + the fixed text */
+    char info[416];   /* worst case: ip 15 + wifi 63 + uptime 31 + version 31 + sync 47 + the fixed text */
     settings_menu_info(info, sizeof(info));
+    /* The clock button names the face a tap switches to. */
+    s_settings_menu_btns[1] = ui_get_cfg()->clock_style == 1 ? "Classic clock" : "Weather clock";
     lv_obj_t *mbox = lv_msgbox_create(NULL, "Settings", info, s_settings_menu_btns, false);
     lv_obj_set_style_text_align(lv_msgbox_get_text(mbox), LV_TEXT_ALIGN_LEFT, 0);
-    lv_obj_set_width(mbox, 540);
+    lv_obj_set_width(mbox, 640);   /* five buttons: wide enough for "Weather clock" */
+    lv_obj_set_width(lv_msgbox_get_btns(mbox), LV_PCT(100));   /* the row of buttons shares the width evenly */
     lv_obj_center(mbox);
     lv_obj_add_event_cb(mbox, settings_menu_cb, LV_EVENT_VALUE_CHANGED, NULL);
 }
