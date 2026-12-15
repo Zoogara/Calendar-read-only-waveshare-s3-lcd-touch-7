@@ -6,8 +6,9 @@
  *   - a wind compass (right): the ring, N/E/S/W, the speed in the middle, a dot on the rim where the wind is
  *     coming from now, coloured by strength, and the "wind stick" - a short line from the rim inwards for each of
  *     the last 24 hours, pointing the way the wind came from and reaching further in the stronger it blew
- *   - gust and the recent trend under the compass
- *   - today's and tomorrow's forecast across the bottom
+ *   - gust and the recent trend under the compass, and under that a small 24-hour temperature graph (the first line
+ *     of the weather panel's "Last 24 hours" graph, from the same ha_history data)
+ *   - today's and tomorrow's forecast along the bottom left
  *
  * Everything comes from what ha_weather already fetches for the weather panel (the current reading, the details
  * and the 24-hour wind history), so this face costs no extra Home Assistant requests. It is only built when the
@@ -26,6 +27,7 @@
 
 #include "ha_weather.h"
 #include "ha_wind_calc.h"
+#include "time_fmt.h"
 
 #ifndef M_PI
 #define M_PI 3.14159265358979323846
@@ -42,6 +44,14 @@
 #define WX_STRONG     0xE8EAED          /* temperature and wind speed */
 #define WX_DIM        0x80868B          /* N/E/S/W, units */
 #define STICK_GREY    0x8AA8A8
+#define GRAPH_X       440               /* the temperature graph, under the compass */
+#define GRAPH_Y       326
+#define GRAPH_W       336
+#define PLOT_X        34                /* plot inside it: room on the left for the Y numbers */
+#define PLOT_Y        4
+#define PLOT_W        (GRAPH_W - PLOT_X)
+#define PLOT_H        54
+#define GRAPH_COLOR   0x8AB4F8
 #define STICK_NEWEST_PCT 0             /* darken percentages: the oldest hour's line is the dimmest */
 #define STICK_OLDEST_PCT 60
 
@@ -51,6 +61,10 @@ static lv_obj_t *s_compass;
 static lv_obj_t *s_ring_dir, *s_ring_speed, *s_ring_unit, *s_card[4];
 static lv_obj_t *s_gust;
 static lv_obj_t *s_fc_icon[2], *s_fc_text[2];
+static lv_obj_t *s_graph, *s_chart, *s_gmax, *s_gmin, *s_gx[3];
+static lv_chart_series_t *s_ser;
+static time_t s_graph_end;              /* the history the chart shows (its end time); 0 = none yet */
+static int s_graph_pct = -1;
 
 /* What the compass draws. A copy under our own control, taken from ha_wind under its lock, so the draw callback never
  * touches Home Assistant's data. */
@@ -227,8 +241,45 @@ lv_obj_t *ui_clock_wx_create(lv_obj_t *parent)
         lv_obj_align(s_fc_icon[i], LV_ALIGN_TOP_LEFT, LEFT_X, 332 + i * 32);
         s_fc_text[i] = mk_label(s_wx, &gcal_font_20);
         lv_label_set_long_mode(s_fc_text[i], LV_LABEL_LONG_DOT);
-        lv_obj_set_width(s_fc_text[i], 800 - 2 * LEFT_X - 44);
+        lv_obj_set_width(s_fc_text[i], 392 - LEFT_X - 44);
         lv_obj_align(s_fc_text[i], LV_ALIGN_TOP_LEFT, LEFT_X + 44, 332 + i * 32);
+    }
+
+    /* The temperature graph: a line over a couple of faint gridlines, the Y range's ends and three times. */
+    s_graph = lv_obj_create(s_wx);
+    lv_obj_remove_style_all(s_graph);
+    lv_obj_set_size(s_graph, GRAPH_W, PLOT_Y + PLOT_H + 22);
+    lv_obj_set_pos(s_graph, GRAPH_X, GRAPH_Y);
+    lv_obj_clear_flag(s_graph, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_flag(s_graph, LV_OBJ_FLAG_HIDDEN);
+    s_chart = lv_chart_create(s_graph);
+    lv_obj_set_size(s_chart, PLOT_W, PLOT_H);
+    lv_obj_set_pos(s_chart, PLOT_X, PLOT_Y);
+    lv_obj_set_style_pad_all(s_chart, 0, 0);
+    lv_obj_set_style_bg_opa(s_chart, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(s_chart, 0, 0);
+    lv_obj_set_style_line_color(s_chart, lv_color_hex(0x2A2C2E), LV_PART_MAIN);
+    lv_obj_set_style_line_width(s_chart, 1, LV_PART_MAIN);
+    lv_obj_set_style_size(s_chart, 0, LV_PART_INDICATOR);       /* plain line, no dots */
+    lv_obj_set_style_line_width(s_chart, 2, LV_PART_ITEMS);
+    lv_obj_clear_flag(s_chart, LV_OBJ_FLAG_CLICKABLE);
+    lv_chart_set_type(s_chart, LV_CHART_TYPE_LINE);
+    lv_chart_set_point_count(s_chart, HA_HISTORY_POINTS);
+    lv_chart_set_div_line_count(s_chart, 2, 5);
+    s_ser = lv_chart_add_series(s_chart, lv_color_hex(GRAPH_COLOR), LV_CHART_AXIS_PRIMARY_Y);
+    s_gmax = mk_label(s_graph, &gcal_font_14);
+    lv_obj_set_width(s_gmax, PLOT_X - 4);
+    lv_obj_set_style_text_align(s_gmax, LV_TEXT_ALIGN_RIGHT, 0);
+    lv_obj_set_pos(s_gmax, 0, 0);
+    s_gmin = mk_label(s_graph, &gcal_font_14);
+    lv_obj_set_width(s_gmin, PLOT_X - 4);
+    lv_obj_set_style_text_align(s_gmin, LV_TEXT_ALIGN_RIGHT, 0);
+    lv_obj_set_pos(s_gmin, 0, PLOT_Y + PLOT_H - 14);
+    for (int i = 0; i < 3; i++) {
+        s_gx[i] = mk_label(s_graph, &gcal_font_14);
+        lv_obj_set_width(s_gx[i], 70);
+        lv_obj_set_style_text_align(s_gx[i], i == 0 ? LV_TEXT_ALIGN_LEFT : i == 1 ? LV_TEXT_ALIGN_CENTER : LV_TEXT_ALIGN_RIGHT, 0);
+        lv_obj_set_pos(s_gx[i], PLOT_X + (PLOT_W - 70) * i / 2, PLOT_Y + PLOT_H + 4);
     }
     return s_wx;
 }
@@ -251,7 +302,8 @@ static bool numeric(const char *s, double *out)
     return true;
 }
 
-/* "Today  12°/24°  Mostly sunny  30% 2-5 mm" - whatever parts exist. */
+/* "Today  11°/24°  30%  Mostly sunny." - temperatures and the chance of rain first, so when the line is too long for
+ * the left column it is the end of the description that is cut. */
 static void forecast_line(const ha_forecast_day_t *f, const char *name, char *out, size_t sz)
 {
     int n = snprintf(out, sz, "%s  ", name);
@@ -260,18 +312,66 @@ static void forecast_line(const ha_forecast_day_t *f, const char *name, char *ou
     } else if (f->hi[0]) {
         n += snprintf(out + n, sz - n, "max %s\xC2\xB0  ", f->hi);
     }
-    if (f->short_text[0]) {
-        n += snprintf(out + n, sz - n, "%s  ", f->short_text);
-    }
     if (f->rain_chance[0]) {
-        n += snprintf(out + n, sz - n, "%s%%", f->rain_chance);
-        if (f->rain_range[0]) {
-            n += snprintf(out + n, sz - n, " %s mm", f->rain_range);
-        }
+        n += snprintf(out + n, sz - n, "%s%%  ", f->rain_chance);
+    }
+    if (f->short_text[0]) {
+        n += snprintf(out + n, sz - n, "%s", f->short_text);
     }
     while (n > 0 && out[n - 1] == ' ') {
         out[--n] = '\0';
     }
+}
+
+/* The temperature graph from the 24-hour history (series 0, the temperature the clock shows): Y range in whole degrees
+ * and never flatter than 2; redrawn only when the history is new or the day/night level changed. */
+static void update_graph(uint8_t pct)
+{
+    const ha_history_t *h = ha_history_acquire();
+    if (h == NULL || h->count < 1 || h->s[0].have < 2) {
+        ha_history_release();
+        lv_obj_add_flag(s_graph, LV_OBJ_FLAG_HIDDEN);
+        s_graph_end = 0;
+        return;
+    }
+    if (h->end != s_graph_end) {
+        float lo = floorf(h->s[0].min), hi = ceilf(h->s[0].max);
+        if (hi - lo < 2.0f) {
+            hi = lo + 2.0f;
+        }
+        lv_chart_set_range(s_chart, LV_CHART_AXIS_PRIMARY_Y, (lv_coord_t)lroundf(lo * 10.0f), (lv_coord_t)lroundf(hi * 10.0f));
+        for (int i = 0; i < HA_HISTORY_POINTS; i++) {
+            float v = h->s[0].v[i];
+            lv_chart_set_value_by_id(s_chart, s_ser, i, isnan(v) ? LV_CHART_POINT_NONE : (lv_coord_t)lroundf(v * 10.0f));
+        }
+        lv_chart_refresh(s_chart);
+        char b[16];
+        snprintf(b, sizeof(b), "%.0f", (double)hi);
+        set_text(s_gmax, b);
+        snprintf(b, sizeof(b), "%.0f", (double)lo);
+        set_text(s_gmin, b);
+        time_t t_end = h->end, t_start = t_end - (time_t)(HA_HISTORY_POINTS - 1) * h->step_s;
+        time_t at[3] = { t_start, (t_start + t_end) / 2, t_end };
+        for (int i = 0; i < 3; i++) {
+            struct tm lt;
+            localtime_r(&at[i], &lt);
+            tfmt_hour(ui_get_cfg()->clock_24h, lt.tm_hour, b, sizeof(b));
+            set_text(s_gx[i], b);
+        }
+        s_graph_end = h->end;
+    }
+    ha_history_release();
+    if (s_graph_pct != pct) {
+        lv_chart_set_series_color(s_chart, s_ser, lv_color_hex(ui_darken(GRAPH_COLOR, pct)));
+        lv_obj_set_style_line_color(s_chart, lv_color_hex(ui_darken(0x2A2C2E, pct)), LV_PART_MAIN);
+        lv_obj_set_style_text_color(s_gmax, ui_color(ui_darken(WX_DIM, pct)), 0);
+        lv_obj_set_style_text_color(s_gmin, ui_color(ui_darken(WX_DIM, pct)), 0);
+        for (int i = 0; i < 3; i++) {
+            lv_obj_set_style_text_color(s_gx[i], ui_color(ui_darken(WX_DIM, pct)), 0);
+        }
+        s_graph_pct = pct;
+    }
+    lv_obj_clear_flag(s_graph, LV_OBJ_FLAG_HIDDEN);
 }
 
 void ui_clock_wx_update(uint8_t pct)
@@ -391,6 +491,8 @@ void ui_clock_wx_update(uint8_t pct)
     set_text(s_gust, buf);
     lv_obj_update_layout(s_gust);
     lv_obj_align(s_gust, LV_ALIGN_TOP_LEFT, COMPASS_CX - lv_obj_get_width(s_gust) / 2, COMPASS_CY + RING_R + 34);
+
+    update_graph(pct);
 
     memcpy(&s_stick, &next, sizeof(s_stick));
     if (memcmp(&s_stick, &s_drawn, sizeof(s_stick)) != 0) {

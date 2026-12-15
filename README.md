@@ -596,7 +596,9 @@ temperature, the description, feels-like, rain and pressure on the left, and a *
 compass shows the speed in the middle, a dot on the rim where the wind is coming from now (coloured by strength:
 light blue, green, orange, red above 11, 30 and 60 km/h), and the **wind stick** - a short line from the rim inwards
 for each of the last 24 hours, pointing where the wind came from and reaching further in the stronger it blew, the
-older hours dimmer. Gust and the recent trend are under it, and today's and tomorrow's forecast across the bottom.
+older hours dimmer. Gust and the recent trend are under it, then a small **24-hour temperature graph** (the first line of the
+weather panel's "Last 24 hours" graph, from the same history, with its Y range and three times), and today's and
+tomorrow's forecast along the bottom left.
 It reads only what the weather panel already fetches (current reading, details, 24-hour wind history), so it adds no
 requests to Home Assistant, and tapping the weather or compass opens the same details panel. Alerts (air quality,
 carbon monoxide), the bell and the news-feed icons work as on the classic clock. The face lives in
