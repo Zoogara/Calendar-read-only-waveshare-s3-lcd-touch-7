@@ -37,20 +37,20 @@
  * RING_R and the N/E/S/W letters sit just outside it. */
 #define LEFT_X        24
 #define COMPASS_CX    620
-#define COMPASS_CY    176
-#define RING_R        86
+#define COMPASS_CY    160
+#define RING_R        80
 #define COMPASS_BOX   (2 * (RING_R + 36))
 #define WX_TEXT       0xBDC1C6          /* the weather text: lighter than the classic clock's, to read across a room */
 #define WX_STRONG     0xE8EAED          /* temperature and wind speed */
 #define WX_DIM        0x80868B          /* N/E/S/W, units */
 #define STICK_GREY    0x8AA8A8
 #define GRAPH_X       440               /* the temperature graph, under the compass */
-#define GRAPH_Y       326
+#define GRAPH_Y       300
 #define GRAPH_W       336
 #define PLOT_X        34                /* plot inside it: room on the left for the Y numbers */
 #define PLOT_Y        4
 #define PLOT_W        (GRAPH_W - PLOT_X)
-#define PLOT_H        54
+#define PLOT_H        80
 #define GRAPH_COLOR   0x8AB4F8
 #define STICK_NEWEST_PCT 0             /* darken percentages: the oldest hour's line is the dimmest */
 #define STICK_OLDEST_PCT 60
@@ -126,7 +126,7 @@ static void compass_draw_cb(lv_event_t *e)
             if (s_stick.calm[i] || isnan(s_stick.speed[i]) || isnan(s_stick.dir[i]) || s_stick.speed[i] <= 0.0f) {
                 continue;
             }
-            float inner = (float)RING_R - 0.56f * (float)RING_R * s_stick.speed[i] / s_stick.max;
+            float inner = (float)RING_R - 0.5f * (float)RING_R * s_stick.speed[i] / s_stick.max;
             lv_draw_line_dsc_t ln;
             lv_draw_line_dsc_init(&ln);
             int age_pct = STICK_OLDEST_PCT - (STICK_OLDEST_PCT - STICK_NEWEST_PCT) * i / (HA_WIND_HOURS - 1);
