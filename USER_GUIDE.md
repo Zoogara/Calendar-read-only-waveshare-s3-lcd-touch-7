@@ -70,6 +70,10 @@ Then the buttons:
   shows top left; the **weather** - an icon for the current conditions (a
   night version after sunset) and the outside temperature - top right. A
   small **bell** bottom left means a reminder is waiting.
+  Prefer more on screen? Switch to the **clock with weather** face (gear menu →
+  **Weather clock**, or *Ambient clock style* on the config page): a smaller clock
+  with the current weather, a wind compass showing the last 24 hours of wind, a
+  24-hour temperature graph, and today's and tomorrow's forecast.
   The clock, date and weather shift a few pixels every 10 minutes to
   protect the panel. The weather disappears if Home Assistant hasn't
   answered for 45 minutes.

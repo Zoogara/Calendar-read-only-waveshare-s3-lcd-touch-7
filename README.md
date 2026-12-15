@@ -92,6 +92,9 @@ a real calendar, sensor or place.*
   shows the date, a weather icon and the temperature; tap the weather for
   current conditions, a 7-day forecast and graphs, and from there the radar and
   satellite page. See "Home Assistant weather" and "Radar and satellite" below.
+  An alternative **clock with weather** ambient face (gear menu button, or the
+  config page) adds a wind compass with a 24-hour wind stick, a temperature
+  graph and the next two days' forecast beside a smaller clock.
 - **On this day**: tap the date on the ambient clock for notable events
   in history on today's date, from Wikipedia. See "On this day" below.
 
