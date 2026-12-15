@@ -32,7 +32,7 @@ Left to right:
 | Weather icon | The current conditions. Tap it to open the weather panel without waiting for the clock. Only there while there is weather to show (a location set, and data less than 90 minutes old) |
 | Padlock | Locks the screen now. Only there when a PIN is set - see *Screen lock* |
 | Clock icon | Turns the ambient clock on or off until the next restart. Dimmed = off: the display goes straight to the screensaver when idle instead |
-| Gear | Opens the menu: **Display** (settings dialog), **Setup**, **Update** - see below |
+| Gear | Opens the menu: **Display** (settings dialog), **Weather clock** / **Classic clock** (switches the ambient clock face), **Setup**, **Update** - see below |
 | Time / "updated HH:MM" | The current time, and when the calendar last synced underneath. **Tap "updated" (or the time just above it) to sync now.** A **⚠** before "updated" means the last sync missed a calendar; it retries within 20 seconds |
 
 **Gear menu:** above its buttons it shows a status block:
@@ -46,6 +46,11 @@ Left to right:
   largest block can shrink until a wireless update is refused (see the README, *Wireless
   logging and updates*).
 - **Last sync** - when the calendar last synced, and whether a calendar failed.
+- **Clock face** - which ambient clock is showing: *classic*, or *clock with weather*.
+
+The second button flips the ambient clock face the moment you tap it - no restart - and is
+labelled with the face you would switch *to* (**Weather clock** while the classic clock is
+showing, **Classic clock** while the weather one is). The choice is saved at once.
 
 Then the buttons:
 
@@ -65,7 +70,12 @@ Then the buttons:
   shows top left. With a location set (see *Config web page*), the
   **weather** shows top right - an icon for the current conditions (a night
   version after dark) and the temperature. A small **bell** bottom left
-  means a reminder is waiting. The clock, date and weather shift a few
+  means a reminder is waiting.
+  Prefer more on screen? Switch to the **clock with weather** face (gear menu →
+  **Weather clock**, or *Ambient clock style* on the config page): a smaller clock
+  with the current weather, a wind compass showing the last 24 hours of wind, a
+  24-hour temperature graph, and today's and tomorrow's forecast.
+  The clock, date and weather shift a few
   pixels every 10 minutes to protect the panel.
 - **Tap the date** on the clock for *On this day* - notable events in
   history for today's date, from Wikipedia: the year and headline of
@@ -189,9 +199,9 @@ plain text, including on the SD card backup.
 | Week/day view end | 5 PM - midnight (17:00 - 24:00 in 24-hour style) |
 | Config web password | Sets the password for the config page (below) |
 
-**Save & Restart** applies them. A value set on the config page that isn't
-one of these choices appears as an extra entry and is kept unless you pick
-something else.
+**Save & Restart** applies them. A value set on the
+config page that isn't one of these choices appears as an extra entry and is
+kept unless you pick something else.
 
 ## Config web page
 
@@ -251,6 +261,7 @@ touch (0 = padlock only).
 | Refresh interval | Seconds between syncs |
 | Firmware update URL | Where gear → Update fetches firmware from (optional). Must be `https://` |
 | Time format | **12-hour** (2:35 PM - the default) or **24-hour** (14:35). It applies to every time the display shows: the top bar's clock and "updated" time, the ambient clock (in 12-hour style a small AM/PM sits after the minutes), the Day and Week hour lists, event times in Day view, Up next and reminders, the weather panel's heading time, graph axes, low / high / gust times and hourly strip, and the hour choices in the Display dialog |
+| Ambient clock style | **Classic** (the big clock - the default) or **Clock, weather and wind compass**: a smaller clock top left with the weather summary, a wind compass with the last 24 hours of wind drawn as short lines from the rim ("wind stick"), a small 24-hour temperature graph, and today's and tomorrow's forecast. Needs a weather location set; tap the weather or compass for the details panel. Saving restarts the display (the **Weather clock** / **Classic clock** button in the gear menu changes it without a restart) |
 | Screen timeout | Seconds without a touch before the clock or screensaver; 0 = never |
 | Week/day view hours | First and last hour shown in Week and Day view; also when the clock counts as daytime. Plain hours 0-24 on this page, whatever the Time format |
 | Calendar cache window | Days back (up to 90) and ahead (up to 365) to fetch |

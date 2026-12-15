@@ -172,8 +172,11 @@ int main(int argc, char **argv)
         s_out = argv[1];
     }
     bool clock_24h = argc > 2 && strcmp(argv[2], "24h") == 0;   /* ./render out 24h */
+    bool wx_face = argc > 2 && strcmp(argv[2], "wx") == 0;      /* ./render out wx: the "clock and weather" ambient clock face */
     if (clock_24h) {
         s_suffix = "_24h";
+    } else if (wx_face) {
+        s_suffix = "_wx";
     }
     mkdir(s_out, 0755);
     setenv("TZ", "AEST-10AEDT,M10.1.0,M4.1.0/3", 1);
@@ -205,6 +208,7 @@ int main(int argc, char **argv)
     demo_build_data(0);
     /* A (fictional) PIN, so the top bar has its padlock - and the weather icon its real position. */
     snprintf(s_cfg.lock_pin, sizeof(s_cfg.lock_pin), "1234");
+    s_cfg.clock_style = wx_face ? 1 : 0;
     s_cfg.clock_24h = clock_24h;      /* set before the UI is built, as on the device (a change restarts it) */
     calendar_ui_init(&s_cfg);
     settle(500);
@@ -301,6 +305,15 @@ int main(int argc, char **argv)
     demo_build_data(1);
     ui_clock_update();
     snap("clock_night");
+
+    /* Switching the clock face live (the Display Settings toggle): the other face, then back to this one. Not copied to docs/. */
+    {
+        uint8_t was = s_cfg.clock_style;
+        ui_clock_set_style(was ? 0 : 1);
+        snap("clock_switched");
+        ui_clock_set_style(was);
+        snap("clock_switched_back");
+    }
 
     /* The weather panel after dark: Today's icon must be the night variant (not copied to docs/). */
     ui_weather_open();

@@ -318,6 +318,42 @@ static void password_btn_cb(lv_event_t *e)
     s_pw_dialog = dlg;
 }
 
+/* The ambient clock face toggle (gear menu -> "Weather clock" / "Classic clock"): applies at once (the clock overlay is
+ * rebuilt in place by ui_clock_set_style()) and is written to NVS by a small task - provisioning_save() needs an
+ * internal-RAM stack (see settings_save_task() below). Toggling again while a save is under way just asks the task to
+ * save once more when it is done. */
+static volatile bool s_style_dirty;
+static volatile bool s_style_task_running;
+
+static void style_save_task(void *arg)
+{
+    (void)arg;
+    for (;;) {
+        do {
+            s_style_dirty = false;
+            provisioning_save(ui_get_cfg());
+        } while (s_style_dirty);
+        s_style_task_running = false;
+        if (!s_style_dirty) {
+            break;                    /* nothing arrived in the gap: done */
+        }
+        s_style_task_running = true;  /* it did: go round again */
+    }
+    vTaskDelete(NULL);
+}
+
+void ui_settings_toggle_clock_face(void)
+{
+    ui_clock_set_style(ui_get_cfg()->clock_style == 1 ? 0 : 1);
+    s_style_dirty = true;
+    if (!s_style_task_running) {
+        s_style_task_running = true;
+        if (xTaskCreate(style_save_task, "style_save", 4096, NULL, 5, NULL) != pdPASS) {
+            s_style_task_running = false;
+        }
+    }
+}
+
 /* provisioning_save() does a real NVS flash write, which needs a task
  * with an internal-RAM stack, not the LVGL task's PSRAM one - same
  * constraint as reconfigure_task/ota_task in calendar_ui.c. */

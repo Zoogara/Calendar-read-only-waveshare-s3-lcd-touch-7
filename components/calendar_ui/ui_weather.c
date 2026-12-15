@@ -259,7 +259,7 @@ static void add_small_day(lv_obj_t *list, const weather_day_t *d, const char *na
 
 static const uint32_t SERIES_COLOR[WEATHER_HISTORY_SERIES] = { 0x8AB4F8 };   /* blue */
 
-static const char *wind_compass16(float deg)
+const char *wind_compass16(float deg)
 {
     static const char *N16[16] = {"N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE",
                                   "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"};

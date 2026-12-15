@@ -78,6 +78,9 @@ For a quick tour of using it - every feature, option and setting - see
   page, the ambient clock shows the date, a weather icon and the
   temperature; tap the weather for current conditions and a 7-day
   forecast. From Open-Meteo - free, no account. See "Weather" below.
+  An alternative **clock with weather** ambient face (gear menu button, or the
+  config page) adds a wind compass with a 24-hour wind stick, a temperature
+  graph and the next two days' forecast beside a smaller clock.
 - **On this day**: tap the date on the ambient clock for notable events
   in history on today's date, from Wikipedia. See "On this day" below.
 
@@ -595,6 +598,24 @@ the hourly or 14-day data failed; what's shown is then older data or
 missing a graph. A tap, or a minute untouched, closes the panel and
 returns to the clock. The screenshots are under "More screens" above.
 
+**Clock and weather face.** An alternative ambient clock, chosen on the config page (*Other* -> *Ambient clock
+style*; the classic big clock is the default) or from the gear menu on the display. A smaller clock, still readable
+across the room, sits top left with the date under it, and the rest of the screen is the weather: the condition icon
+and temperature, the description, feels-like, rain and pressure on the left, and a **wind compass** on the right. The
+compass shows the speed in the middle, a dot on the rim where the wind is coming from now (coloured by strength:
+light blue, green, orange, red above 11, 30 and 60 km/h), and the **wind stick** - a short line from the rim inwards
+for each of the last 24 hours, pointing where the wind came from and reaching further in the stronger it blew, the
+older hours dimmer. Gust and the recent trend are under it, then a small **24-hour temperature graph** (the weather
+panel's "Last 24 hours" graph, with its Y range and three times), and today's and tomorrow's forecast along the bottom
+left. It reads only what the weather panel already fetches (current reading, details, 24-hour wind history), so it
+adds no requests, and tapping the weather or compass opens the same details panel. The **Weather clock** / **Classic
+clock** button in the gear menu switches the face at once with no restart (the clock overlay's contents are rebuilt in
+place by `ui_clock_set_style()`) and saves the choice in the background; a change on the config page restarts the
+display. The wind data is Open-Meteo's hourly model output, like the rest of the weather. The bell and the news-feed
+icons work as on the classic clock. The face lives in `components/calendar_ui/ui_clock_wx.c`.
+
+![Clock and weather face](docs/clock_weather.png)
+
 The data comes from [Open-Meteo](https://open-meteo.com) - free for
 non-commercial use, no account or key - over plain `http` (`components/weather/`),
 kept in PSRAM: one request of ~2KB every 15 minutes for the current
@@ -775,6 +796,11 @@ anything sensitive - the config web page (its own password) is unaffected.
   clock's font (`gcal_font_clock`) only has digits and ":", so in 12-hour style
   its AM/PM is a separate small label in the 20px font. A change restarts the
   device, so nothing re-formats live.
+- **Ambient clock style**: `clock_style` in `app_settings_t` (0 = classic, 1 = clock, weather and wind compass; absent
+  or any other value = classic), set on the config page (*Other* -> Ambient clock style). The second face uses
+  `gcal_font_clock_md` (128px digits and ":") and `gcal_font_temp` (48px digits, ".", "-", the degree sign and "C"),
+  both generated with `npx lv_font_conv` from the bundled Montserrat-Medium like `gcal_font_clock` (the options are in
+  each file's header). `tools/screenshots` renders it with `./render out wx`.
 - **Week/Day hour range**: `view_start_hour`/`view_end_hour` in the setup
   portal or settings dialog (default 6am-10pm). The same two hours also
   decide the ambient clock's day/night colour boundary (see "Idle

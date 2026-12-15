@@ -178,9 +178,22 @@ bool ui_weather_is_night(void)
  * level; worked out from the fonts in ui_clock_create(). */
 #define DATE_X 24
 
+/* The "clock and weather" face (ui_clock_wx.c; config page -> Ambient clock style): the same clock and date, in a
+ * smaller font and up in the top left, with the weather summary and wind compass (ui_clock_wx.c) below and beside
+ * them. The classic weather row in the top right is not used then. */
+#define WX_CLOCK_X 24
+#define WX_CLOCK_Y 8
+#define WX_DATE_Y  134
+static bool wx_style(void)
+{
+    return ui_get_cfg()->clock_style == 1;
+}
+
 /* Where the reminder bell goes when the bottom-left corner holds a feed icon. */
 #define FEED_BELL_X 170
 static lv_coord_t s_date_y = WEATHER_Y;
+static int32_t s_last_colon_color = -1;     /* the colour last applied to the colon and the other muted text */
+static int s_last_jitter_idx = -1;
 
 /* Tap the date for "on this day in history" (ui_history.c), the weather for
  * the details panel (ui_weather.c). On PRESSED, not CLICKED: the list or
@@ -204,22 +217,9 @@ static void feed_pressed_cb(lv_event_t *e)
     ui_feed_open((int)(uintptr_t)lv_event_get_user_data(e));
 }
 
-lv_obj_t *ui_clock_create(lv_obj_t *parent)
+/* Everything on the clock overlay except the overlay itself - split out so ui_clock_set_style() can rebuild it. */
+static void build_children(void)
 {
-    s_cont = lv_obj_create(parent);
-    lv_obj_remove_style_all(s_cont);
-    lv_obj_set_size(s_cont, CLOCK_H_RES, CLOCK_V_RES);
-    lv_obj_set_pos(s_cont, 0, 0);
-    lv_obj_clear_flag(s_cont, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_style_bg_color(s_cont, lv_color_hex(0x000000), 0);
-    lv_obj_set_style_bg_opa(s_cont, LV_OPA_COVER, 0);
-    lv_obj_add_flag(s_cont, LV_OBJ_FLAG_HIDDEN);
-    /* Must be explicitly clickable, same reasoning as the noise canvas
-     * used for the deeper sleep state: without this the wake touch's
-     * hit-test would skip past this (visually opaque) overlay and land
-     * on whatever calendar element is underneath. */
-    lv_obj_add_flag(s_cont, LV_OBJ_FLAG_CLICKABLE);
-
     /* Row container holding "HH", the colon, and "MM" as three separate
      * objects (see file header comment for why) - a flex row keeps them
      * laid out side by side and the whole group centred on screen
@@ -231,11 +231,17 @@ lv_obj_t *ui_clock_create(lv_obj_t *parent)
     lv_obj_clear_flag(s_row, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_flex_flow(s_row, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(s_row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_align(s_row, LV_ALIGN_CENTER, 0, 0);
+    const bool wx = wx_style();
+    const lv_font_t *clock_font = wx ? &gcal_font_clock_md : &gcal_font_clock;
+    if (wx) {
+        lv_obj_align(s_row, LV_ALIGN_TOP_LEFT, WX_CLOCK_X, WX_CLOCK_Y);
+    } else {
+        lv_obj_align(s_row, LV_ALIGN_CENTER, 0, 0);
+    }
 
     s_hh_label = lv_label_create(s_row);
     lv_label_set_recolor(s_hh_label, true);
-    lv_obj_set_style_text_font(s_hh_label, &gcal_font_clock, 0);
+    lv_obj_set_style_text_font(s_hh_label, clock_font, 0);
 
     /* No size styling needed - see file header comment for why the flex
      * row's own cross-axis centring plus the font's naturally-smaller
@@ -251,14 +257,14 @@ lv_obj_t *ui_clock_create(lv_obj_t *parent)
      * post-layout visual shift, so it doesn't hit whatever broke the
      * transform approach. */
     s_colon_label = lv_label_create(s_row);
-    lv_obj_set_style_text_font(s_colon_label, &gcal_font_clock, 0);
+    lv_obj_set_style_text_font(s_colon_label, clock_font, 0);
     lv_obj_set_style_text_color(s_colon_label, ui_color(UI_COLOR_TEXT_MUTED), 0);
-    lv_obj_set_style_pad_bottom(s_colon_label, 10, 0);
+    lv_obj_set_style_pad_bottom(s_colon_label, wx ? 8 : 10, 0);
     lv_label_set_text(s_colon_label, ":");
 
     s_mm_label = lv_label_create(s_row);
     lv_label_set_recolor(s_mm_label, true);
-    lv_obj_set_style_text_font(s_mm_label, &gcal_font_clock, 0);
+    lv_obj_set_style_text_font(s_mm_label, clock_font, 0);
 
     /* 12-hour style: "AM"/"PM" inline after the minutes. gcal_font_clock only has the digits and
      * ":" (see its header), so this is a separate label in gcal_font_ampm (22px, just A/M/P). The
@@ -268,8 +274,8 @@ lv_obj_t *ui_clock_create(lv_obj_t *parent)
     s_ampm_label = lv_label_create(s_row);
     lv_obj_set_style_text_font(s_ampm_label, &gcal_font_ampm, 0);
     lv_obj_set_style_text_color(s_ampm_label, ui_color(UI_COLOR_TEXT_MUTED), 0);
-    lv_obj_set_style_pad_left(s_ampm_label, 10, 0);
-    lv_obj_set_style_pad_top(s_ampm_label, 100, 0);
+    lv_obj_set_style_pad_left(s_ampm_label, wx ? 10 : 10, 0);
+    lv_obj_set_style_pad_top(s_ampm_label, wx ? 70 : 100, 0);
     lv_obj_add_flag(s_ampm_label, LV_OBJ_FLAG_HIDDEN);
 
     /* Small "a reminder's pending" indicator (see ui_reminder.c) - a
@@ -362,7 +368,54 @@ lv_obj_t *ui_clock_create(lv_obj_t *parent)
     lv_obj_set_style_text_font(s_weather_label, &gcal_font_20, 0);
     lv_label_set_text(s_weather_label, "");
 
+    if (wx) {
+        /* The weather summary and compass replace the top-right weather row; the date sits under the smaller clock. */
+        lv_obj_add_flag(s_weather_row, LV_OBJ_FLAG_HIDDEN);
+        s_date_y = WX_DATE_Y;
+        lv_obj_align(s_date_label, LV_ALIGN_TOP_LEFT, DATE_X, s_date_y);
+        ui_clock_wx_create(s_cont);
+    }
+}
+
+lv_obj_t *ui_clock_create(lv_obj_t *parent)
+{
+    s_cont = lv_obj_create(parent);
+    lv_obj_remove_style_all(s_cont);
+    lv_obj_set_size(s_cont, CLOCK_H_RES, CLOCK_V_RES);
+    lv_obj_set_pos(s_cont, 0, 0);
+    lv_obj_clear_flag(s_cont, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_bg_color(s_cont, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_bg_opa(s_cont, LV_OPA_COVER, 0);
+    lv_obj_add_flag(s_cont, LV_OBJ_FLAG_HIDDEN);
+    /* Must be explicitly clickable, same reasoning as the noise canvas
+     * used for the deeper sleep state: without this the wake touch's
+     * hit-test would skip past this (visually opaque) overlay and land
+     * on whatever calendar element is underneath. */
+    lv_obj_add_flag(s_cont, LV_OBJ_FLAG_CLICKABLE);
+
+    build_children();
     return s_cont;
+}
+
+/* Switches the clock face live (the Display Settings toggle): the contents of the overlay are deleted and built again
+ * for the new style, so nothing restarts. The overlay keeps its shown/hidden state. The caches that remember what was
+ * last drawn are reset so the next update paints everything. */
+void ui_clock_set_style(uint8_t style)
+{
+    if (s_cont == NULL) {
+        return;
+    }
+    ui_get_cfg()->clock_style = (style == 1) ? 1 : 0;
+    ui_clock_wx_destroy();
+    lv_obj_clean(s_cont);
+    memset(s_feed_btn, 0, sizeof(s_feed_btn));
+    memset(s_feed_icon, 0, sizeof(s_feed_icon));
+    memset(s_feed_name, 0, sizeof(s_feed_name));
+    s_last_colon_color = -1;
+    s_last_jitter_idx = -1;
+    s_date_y = WEATHER_Y;
+    build_children();
+    ui_clock_update();
 }
 
 /* Picks the colour for clock digit `digit_index` (0-3, left to right,
@@ -398,12 +451,14 @@ static uint32_t digit_base_color(int digit_index)
  * scratch space (a `static char[]` local to each call site). */
 static void set_label_if_changed(lv_obj_t *label, const char *new_text, char *last_buf, size_t last_buf_sz)
 {
-    if (strcmp(new_text, last_buf) == 0) {
+    /* Compared with the label's own text (not a remembered copy), so a label that was just rebuilt by
+     * ui_clock_set_style() is always filled in. last_buf/last_buf_sz are no longer needed. */
+    (void)last_buf;
+    (void)last_buf_sz;
+    if (strcmp(new_text, lv_label_get_text(label)) == 0) {
         return;
     }
     lv_label_set_text(label, new_text);
-    strncpy(last_buf, new_text, last_buf_sz - 1);
-    last_buf[last_buf_sz - 1] = '\0';
 }
 
 void ui_clock_update(void)
@@ -463,7 +518,6 @@ void ui_clock_update(void)
      * night, the same as everything else on this screen - it's meant to
      * be a subtle "by the way" cue, not something that stands out more
      * than the clock itself does. */
-    static int32_t s_last_colon_color = -1;
     uint32_t colon_color = ui_darken(UI_COLOR_TEXT_MUTED, pct);
     if ((int32_t)colon_color != s_last_colon_color) {
         lv_obj_set_style_text_color(s_colon_label, ui_color(colon_color), 0);
@@ -490,10 +544,15 @@ void ui_clock_update(void)
         lv_obj_add_flag(s_bell_label, LV_OBJ_FLAG_HIDDEN);
     }
 
+    /* The "clock and weather" face draws its own weather (ui_clock_wx.c); the classic top-right row is hidden then. */
+    const bool wface = wx_style();
+    if (wface) {
+        ui_clock_wx_update(pct);
+    }
     weather_now_t wx;
     char wx_buf[64] = "";
     const char *wx_icon = "";
-    if (weather_get(&wx)) {
+    if (!wface && weather_get(&wx)) {
         /* Day/night from Open-Meteo's is_day for the location. */
         wx_icon = ui_weather_glyph(wx.cond, wx.night);
         /* One decimal place. A reading that rounds to zero from below
@@ -523,9 +582,13 @@ void ui_clock_update(void)
      * header comment. Applied to s_row (all three objects move together)
      * rather than any one label. */
     int jitter_idx = (lv_tick_get() / JITTER_PERIOD_MS) % (sizeof(s_jitter) / sizeof(s_jitter[0]));
-    static int s_last_jitter_idx = -1;
     if (jitter_idx != s_last_jitter_idx) {
-        lv_obj_align(s_row, LV_ALIGN_CENTER, s_jitter[jitter_idx][0], s_jitter[jitter_idx][1]);
+        if (wface) {
+            lv_obj_align(s_row, LV_ALIGN_TOP_LEFT, WX_CLOCK_X + s_jitter[jitter_idx][0], WX_CLOCK_Y + s_jitter[jitter_idx][1]);
+            ui_clock_wx_set_offset(s_jitter[jitter_idx][0], s_jitter[jitter_idx][1]);
+        } else {
+            lv_obj_align(s_row, LV_ALIGN_CENTER, s_jitter[jitter_idx][0], s_jitter[jitter_idx][1]);
+        }
         lv_obj_align(s_date_label, LV_ALIGN_TOP_LEFT,
                      DATE_X + s_jitter[jitter_idx][0], s_date_y + s_jitter[jitter_idx][1]);
         lv_obj_align(s_weather_row, LV_ALIGN_TOP_RIGHT,

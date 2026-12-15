@@ -40,6 +40,13 @@ extern const lv_font_t gcal_font_ampm;
  * see gcal_font_clock.c's header comment. Used only by ui_clock.c. */
 extern const lv_font_t gcal_font_clock;
 
+/* The "clock and weather" ambient clock face's fonts (ui_clock.c, ui_clock_wx.c): the clock digits at 128 px, and a
+ * 48 px set of digits, "." "-" and the degree sign and "C", for the temperature and wind speed. */
+extern const lv_font_t gcal_font_clock_md;
+extern const lv_font_t gcal_font_temp;
+/* Printable ASCII at 18 px, for the gust and trend line under the compass (ui_clock_wx.c). */
+extern const lv_font_t gcal_font_18;
+
 /* One glyph only - FontAwesome 5 Solid's "clock" icon (U+F017), for the
  * ambient-clock toggle button in calendar_ui.c's top bar. See
  * gcal_font_icon_clock.c's header comment for why this needed its own
@@ -128,6 +135,8 @@ void ui_screensaver_keypad_dismissed(void);
  * gcal_font_weather / gcal_font_weather_48, day or night; "" if unknown.
  * The table lives in ui_clock.c. */
 const char *ui_weather_glyph(const char *cond, bool night);
+/* 16-point compass name ("NNE") for a bearing in degrees. */
+const char *wind_compass16(float deg);
 
 /* The glyph for the current conditions, for the top bar's weather button, or ""
  * when there is no (current enough) weather to show. */
@@ -200,6 +209,19 @@ lv_obj_t *ui_clock_create(lv_obj_t *parent);
  * all based on presence, this just renders it while it's showing. */
 void ui_clock_update(void);
 
+/* The "clock and weather" face (ui_clock_wx.c), built by ui_clock_create() only when the config page's Ambient clock
+ * style is that one. Create makes the weather summary and wind compass as a full-screen child of the clock overlay;
+ * update (once a second, from ui_clock_update()) refreshes it, `pct` being the day/night darkening; set_offset applies
+ * the clock's anti-burn-in nudge. */
+lv_obj_t *ui_clock_wx_create(lv_obj_t *parent);
+void ui_clock_wx_update(uint8_t pct);
+void ui_clock_wx_set_offset(int dx, int dy);
+void ui_clock_wx_destroy(void);
+
+/* Switches the ambient clock face live, with no restart: 0 = classic, 1 = clock, weather and wind compass. Sets
+ * ui_get_cfg()->clock_style, rebuilds the overlay's contents and redraws it. Persisting the setting is the caller's job. */
+void ui_clock_set_style(uint8_t style);
+
 /* --- event reminder pop-over (implemented in ui_reminder.c) - shows a
  * timed event's details starting 15 minutes before it's due --- */
 /* Creates the (initially hidden) reminder card on `parent`
@@ -223,6 +245,9 @@ bool ui_reminder_has_pending(void);
 
 /* --- display settings dialog (implemented in ui_settings_dialog.c) --- */
 void ui_settings_dialog_show(void);
+/* Flips the ambient clock face (classic <-> clock with weather) at once, with no restart, and saves the setting in the
+ * background. Called from the gear menu (calendar_ui.c). */
+void ui_settings_toggle_clock_face(void);
 
 #ifdef __cplusplus
 }
