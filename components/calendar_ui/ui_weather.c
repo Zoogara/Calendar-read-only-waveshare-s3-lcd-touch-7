@@ -54,6 +54,7 @@ static void delete_overlay(void)
     lv_obj_del(s_overlay);
     s_overlay = NULL;
     s_time_label = NULL;
+    ui_clock_wx_resume();
     /* See ui_history.c / ui_lock.c: a full-screen lv_layer_top() object
      * needs both framebuffers redrawn after it goes. */
     lv_obj_invalidate(lv_scr_act());
@@ -1011,6 +1012,7 @@ void ui_weather_open(void)
         return;
     }
 
+    ui_clock_wx_suspend();
     s_overlay = lv_obj_create(lv_layer_top());
     lv_obj_remove_style_all(s_overlay);
     lv_obj_set_size(s_overlay, LV_HOR_RES, LV_VER_RES);

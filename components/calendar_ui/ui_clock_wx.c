@@ -56,6 +56,9 @@
 #define STICK_OLDEST_PCT 60
 
 static lv_obj_t *s_wx;                  /* container for everything below */
+static lv_obj_t *s_parent;              /* what it was created in, to rebuild it after ui_clock_wx_suspend() */
+static bool s_suspended;
+static int s_off_x, s_off_y;            /* the anti burn-in nudge, re-applied to a rebuilt face */
 static lv_obj_t *s_icon, *s_temp, *s_desc, *s_feels, *s_rain;
 static lv_obj_t *s_compass;
 static lv_obj_t *s_ring_dir, *s_ring_speed, *s_ring_unit, *s_card[4];
@@ -178,6 +181,8 @@ static lv_obj_t *mk_label(lv_obj_t *parent, const lv_font_t *font)
 
 lv_obj_t *ui_clock_wx_create(lv_obj_t *parent)
 {
+    s_parent = parent;
+    s_suspended = false;
     s_wx = lv_obj_create(parent);
     lv_obj_remove_style_all(s_wx);
     lv_obj_set_size(s_wx, 800, 480);
@@ -290,6 +295,7 @@ lv_obj_t *ui_clock_wx_create(lv_obj_t *parent)
 void ui_clock_wx_destroy(void)
 {
     s_wx = NULL;
+    s_suspended = false;
     s_compass = NULL;
     s_graph = NULL;
     s_chart = NULL;
@@ -300,8 +306,31 @@ void ui_clock_wx_destroy(void)
     memset(&s_drawn, 0, sizeof(s_drawn));
 }
 
+/* Internal RAM is scarce: the face's ~40 LVGL objects are given back while the weather panel (and the radar opened from
+ * it) covers the clock, and rebuilt when it closes - without this the radar's free-memory check failed. */
+void ui_clock_wx_suspend(void)
+{
+    if (s_wx != NULL) {
+        lv_obj_del_async(s_wx);   /* async: the tap that opens the panel may be on one of the face's own objects */
+        ui_clock_wx_destroy();
+        s_suspended = true;
+    }
+}
+
+void ui_clock_wx_resume(void)
+{
+    if (s_suspended && s_parent != NULL) {
+        ui_clock_wx_create(s_parent);
+        if (s_wx != NULL) {
+            lv_obj_set_pos(s_wx, s_off_x, s_off_y);
+        }
+    }
+}
+
 void ui_clock_wx_set_offset(int dx, int dy)
 {
+    s_off_x = dx;
+    s_off_y = dy;
     if (s_wx != NULL) {
         lv_obj_set_pos(s_wx, dx, dy);
     }
