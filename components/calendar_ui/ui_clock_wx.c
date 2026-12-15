@@ -12,8 +12,8 @@
  *
  * Everything comes from what ha_weather already fetches for the weather panel (the current reading, the details
  * and the 24-hour wind history), so this face costs no extra Home Assistant requests. It is only built when the
- * style is selected, and the whole display restarts when the setting is saved, so a classic-clock display carries
- * none of it. A reading that's missing or stale just leaves its place blank.
+ * style is selected (ui_clock_set_style() builds or deletes it live when the Display Settings switch is flipped, and a
+ * change on the config page restarts the display), so a classic-clock display carries none of it. A reading that's missing or stale just leaves its place blank.
  *
  * Redraw is kept to what changed: labels are only touched when their text differs, and the compass is only
  * invalidated when the wind data or colours differ from what it last drew. */
@@ -65,6 +65,7 @@ static lv_obj_t *s_graph, *s_chart, *s_gmax, *s_gmin, *s_gx[3];
 static lv_chart_series_t *s_ser;
 static time_t s_graph_end;              /* the history the chart shows (its end time); 0 = none yet */
 static int s_graph_pct = -1;
+static int32_t s_last_pct = -1;         /* the day/night level the text colours were last set for */
 
 /* What the compass draws. A copy under our own control, taken from ha_wind under its lock, so the draw callback never
  * touches Home Assistant's data. */
@@ -241,7 +242,7 @@ lv_obj_t *ui_clock_wx_create(lv_obj_t *parent)
         lv_obj_align(s_fc_icon[i], LV_ALIGN_TOP_LEFT, LEFT_X, 332 + i * 32);
         s_fc_text[i] = mk_label(s_wx, &gcal_font_20);
         lv_label_set_long_mode(s_fc_text[i], LV_LABEL_LONG_DOT);
-        lv_obj_set_width(s_fc_text[i], 392 - LEFT_X - 44);
+        lv_obj_set_size(s_fc_text[i], 392 - LEFT_X - 44, lv_font_get_line_height(&gcal_font_20));   /* one line: a fixed height is what makes LONG_DOT cut the text */
         lv_obj_align(s_fc_text[i], LV_ALIGN_TOP_LEFT, LEFT_X + 44, 332 + i * 32);
     }
 
@@ -282,6 +283,21 @@ lv_obj_t *ui_clock_wx_create(lv_obj_t *parent)
         lv_obj_set_pos(s_gx[i], PLOT_X + (PLOT_W - 70) * i / 2, PLOT_Y + PLOT_H + 4);
     }
     return s_wx;
+}
+
+/* The overlay's children are being deleted (ui_clock_set_style()): forget them and what was drawn, so a later
+ * ui_clock_wx_create() starts clean. */
+void ui_clock_wx_destroy(void)
+{
+    s_wx = NULL;
+    s_compass = NULL;
+    s_graph = NULL;
+    s_chart = NULL;
+    s_ser = NULL;
+    s_graph_end = 0;
+    s_graph_pct = -1;
+    s_last_pct = -1;
+    memset(&s_drawn, 0, sizeof(s_drawn));
 }
 
 void ui_clock_wx_set_offset(int dx, int dy)
@@ -380,7 +396,6 @@ void ui_clock_wx_update(uint8_t pct)
         return;
     }
     const uint32_t text = ui_darken(WX_TEXT, pct), strong = ui_darken(WX_STRONG, pct), dim = ui_darken(WX_DIM, pct);
-    static int32_t s_last_pct = -1;
     if (s_last_pct != pct) {
         lv_obj_set_style_text_color(s_icon, ui_color(strong), 0);
         lv_obj_set_style_text_color(s_temp, ui_color(strong), 0);

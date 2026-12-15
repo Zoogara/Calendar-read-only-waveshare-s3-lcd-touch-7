@@ -600,9 +600,11 @@ older hours dimmer. Gust and the recent trend are under it, then a small **24-ho
 weather panel's "Last 24 hours" graph, from the same history, with its Y range and three times), and today's and
 tomorrow's forecast along the bottom left.
 It reads only what the weather panel already fetches (current reading, details, 24-hour wind history), so it adds no
-requests to Home Assistant, and tapping the weather or compass opens the same details panel. Alerts (air quality,
+requests to Home Assistant, and tapping the weather or compass opens the same details panel. The face can also be
+switched from the display itself: **gear -> Display -> Clock with weather** applies at once with no restart (the clock
+overlay's contents are rebuilt in place by `ui_clock_set_style()`) and is saved in the background. Alerts (air quality,
 carbon monoxide), the bell and the news-feed icons work as on the classic clock. The face lives in
-`components/calendar_ui/ui_clock_wx.c` and is only built when selected; saving the setting restarts the display.
+`components/calendar_ui/ui_clock_wx.c` and is only built when selected; a change on the config page restarts the display, the on-device switch does not.
 
 ![Clock and weather face](docs/clock_weather.png)
 

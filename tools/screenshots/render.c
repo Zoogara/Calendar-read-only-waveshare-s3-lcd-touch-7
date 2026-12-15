@@ -335,6 +335,15 @@ int main(int argc, char **argv)
     ui_clock_update();
     snap("clock_night");
 
+    /* Switching the clock face live (the Display Settings toggle): the other face, then back to this one. Not copied to docs/. */
+    {
+        uint8_t was = s_cfg.clock_style;
+        ui_clock_set_style(was ? 0 : 1);
+        snap("clock_switched");
+        ui_clock_set_style(was);
+        snap("clock_switched_back");
+    }
+
     /* The weather panel after dark: Today's icon must be the night variant (not copied to docs/). */
     ui_weather_open();
     snap("weather_night");

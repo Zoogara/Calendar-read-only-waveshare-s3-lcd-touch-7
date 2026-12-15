@@ -207,6 +207,8 @@ static bool wx_style(void)
 /* Where the reminder bell goes when the bottom-left corner holds a feed icon. */
 #define FEED_BELL_X 170
 static lv_coord_t s_date_y = WEATHER_Y;
+static int32_t s_last_colon_color = -1;     /* the colour last applied to the colon and the other muted text */
+static int s_last_jitter_idx = -1;
 
 static void date_pressed_cb(lv_event_t *e)
 {
@@ -228,22 +230,9 @@ static void feed_pressed_cb(lv_event_t *e)
     ui_feed_open((int)(uintptr_t)lv_event_get_user_data(e));
 }
 
-lv_obj_t *ui_clock_create(lv_obj_t *parent)
+/* Everything on the clock overlay except the overlay itself - split out so ui_clock_set_style() can rebuild it. */
+static void build_children(void)
 {
-    s_cont = lv_obj_create(parent);
-    lv_obj_remove_style_all(s_cont);
-    lv_obj_set_size(s_cont, CLOCK_H_RES, CLOCK_V_RES);
-    lv_obj_set_pos(s_cont, 0, 0);
-    lv_obj_clear_flag(s_cont, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_style_bg_color(s_cont, lv_color_hex(0x000000), 0);
-    lv_obj_set_style_bg_opa(s_cont, LV_OPA_COVER, 0);
-    lv_obj_add_flag(s_cont, LV_OBJ_FLAG_HIDDEN);
-    /* Must be explicitly clickable, same reasoning as the noise canvas
-     * used for the deeper sleep state: without this the wake touch's
-     * hit-test would skip past this (visually opaque) overlay and land
-     * on whatever calendar element is underneath. */
-    lv_obj_add_flag(s_cont, LV_OBJ_FLAG_CLICKABLE);
-
     /* Row container holding "HH", the colon, and "MM" as three separate
      * objects (see file header comment for why) - a flex row keeps them
      * laid out side by side and the whole group centred on screen
@@ -419,8 +408,47 @@ lv_obj_t *ui_clock_create(lv_obj_t *parent)
         lv_obj_align(s_date_label, LV_ALIGN_TOP_LEFT, DATE_X, s_date_y);
         ui_clock_wx_create(s_cont);
     }
+}
 
+lv_obj_t *ui_clock_create(lv_obj_t *parent)
+{
+    s_cont = lv_obj_create(parent);
+    lv_obj_remove_style_all(s_cont);
+    lv_obj_set_size(s_cont, CLOCK_H_RES, CLOCK_V_RES);
+    lv_obj_set_pos(s_cont, 0, 0);
+    lv_obj_clear_flag(s_cont, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_bg_color(s_cont, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_bg_opa(s_cont, LV_OPA_COVER, 0);
+    lv_obj_add_flag(s_cont, LV_OBJ_FLAG_HIDDEN);
+    /* Must be explicitly clickable, same reasoning as the noise canvas
+     * used for the deeper sleep state: without this the wake touch's
+     * hit-test would skip past this (visually opaque) overlay and land
+     * on whatever calendar element is underneath. */
+    lv_obj_add_flag(s_cont, LV_OBJ_FLAG_CLICKABLE);
+
+    build_children();
     return s_cont;
+}
+
+/* Switches the clock face live (the Display Settings toggle): the contents of the overlay are deleted and built again
+ * for the new style, so nothing restarts. The overlay keeps its shown/hidden state. The caches that remember what was
+ * last drawn are reset so the next update paints everything. */
+void ui_clock_set_style(uint8_t style)
+{
+    if (s_cont == NULL) {
+        return;
+    }
+    ui_get_cfg()->clock_style = (style == 1) ? 1 : 0;
+    ui_clock_wx_destroy();
+    lv_obj_clean(s_cont);
+    memset(s_feed_btn, 0, sizeof(s_feed_btn));
+    memset(s_feed_icon, 0, sizeof(s_feed_icon));
+    memset(s_feed_name, 0, sizeof(s_feed_name));
+    s_last_colon_color = -1;
+    s_last_jitter_idx = -1;
+    s_date_y = WEATHER_Y;
+    build_children();
+    ui_clock_update();
 }
 
 /* Picks the colour for clock digit `digit_index` (0-3, left to right,
@@ -456,12 +484,14 @@ static uint32_t digit_base_color(int digit_index)
  * scratch space (a `static char[]` local to each call site). */
 static void set_label_if_changed(lv_obj_t *label, const char *new_text, char *last_buf, size_t last_buf_sz)
 {
-    if (strcmp(new_text, last_buf) == 0) {
+    /* Compared with the label's own text (not a remembered copy), so a label that was just rebuilt by
+     * ui_clock_set_style() is always filled in. last_buf/last_buf_sz are no longer needed. */
+    (void)last_buf;
+    (void)last_buf_sz;
+    if (strcmp(new_text, lv_label_get_text(label)) == 0) {
         return;
     }
     lv_label_set_text(label, new_text);
-    strncpy(last_buf, new_text, last_buf_sz - 1);
-    last_buf[last_buf_sz - 1] = '\0';
 }
 
 void ui_clock_update(void)
@@ -521,7 +551,6 @@ void ui_clock_update(void)
      * night, the same as everything else on this screen - it's meant to
      * be a subtle "by the way" cue, not something that stands out more
      * than the clock itself does. */
-    static int32_t s_last_colon_color = -1;
     uint32_t colon_color = ui_darken(UI_COLOR_TEXT_MUTED, pct);
     if ((int32_t)colon_color != s_last_colon_color) {
         lv_obj_set_style_text_color(s_colon_label, ui_color(colon_color), 0);
@@ -622,7 +651,6 @@ void ui_clock_update(void)
      * header comment. Applied to s_row (all three objects move together)
      * rather than any one label. */
     int jitter_idx = (lv_tick_get() / JITTER_PERIOD_MS) % (sizeof(s_jitter) / sizeof(s_jitter[0]));
-    static int s_last_jitter_idx = -1;
     if (jitter_idx != s_last_jitter_idx) {
         if (wface) {
             lv_obj_align(s_row, LV_ALIGN_TOP_LEFT, WX_CLOCK_X + s_jitter[jitter_idx][0], WX_CLOCK_Y + s_jitter[jitter_idx][1]);

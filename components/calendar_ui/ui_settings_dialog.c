@@ -7,7 +7,10 @@
  * entry) shown in dropdowns; the password needs free-form text, so it
  * gets its own on-screen-keyboard sub-dialog. Saving writes the whole
  * settings struct back to NVS and restarts, the same "change something,
- * restart to apply" pattern as reconfigure/OTA. */
+ * restart to apply" pattern as reconfigure/OTA. The one exception is the
+ * ambient clock face switch (clock with weather and wind compass): it
+ * applies at once (ui_clock_set_style()) and is saved in the background,
+ * with no restart and no need to press Save. */
 #include "calendar_ui_internal.h"
 #include "ui_theme.h"
 #include "time_fmt.h"
@@ -318,6 +321,42 @@ static void password_btn_cb(lv_event_t *e)
     s_pw_dialog = dlg;
 }
 
+/* The clock face switch applies the moment it is flipped (the overlay is rebuilt in place) and is written to NVS by a
+ * small task, since provisioning_save() needs an internal-RAM stack (see settings_save_task() below). Flipping it again
+ * while a save is under way just asks the task to save once more when it is done. */
+static volatile bool s_style_dirty;
+static volatile bool s_style_task_running;
+
+static void style_save_task(void *arg)
+{
+    (void)arg;
+    for (;;) {
+        do {
+            s_style_dirty = false;
+            provisioning_save(ui_get_cfg());
+        } while (s_style_dirty);
+        s_style_task_running = false;
+        if (!s_style_dirty) {
+            break;                    /* nothing arrived in the gap: done */
+        }
+        s_style_task_running = true;  /* it did: go round again */
+    }
+    vTaskDelete(NULL);
+}
+
+static void clock_style_cb(lv_event_t *e)
+{
+    lv_obj_t *sw = lv_event_get_target(e);
+    ui_clock_set_style(lv_obj_has_state(sw, LV_STATE_CHECKED) ? 1 : 0);
+    s_style_dirty = true;
+    if (!s_style_task_running) {
+        s_style_task_running = true;
+        if (xTaskCreate(style_save_task, "style_save", 4096, NULL, 5, NULL) != pdPASS) {
+            s_style_task_running = false;
+        }
+    }
+}
+
 /* provisioning_save() does a real NVS flash write, which needs a task
  * with an internal-RAM stack, not the LVGL task's PSRAM one - same
  * constraint as reconfigure_task/ota_task in calendar_ui.c. */
@@ -375,7 +414,7 @@ void ui_settings_dialog_show(void)
     s_pending_password[0] = '\0';
 
     lv_obj_t *panel = lv_obj_create(lv_layer_top());
-    lv_obj_set_size(panel, 480, 440);
+    lv_obj_set_size(panel, 480, 460);
     lv_obj_center(panel);
     lv_obj_set_style_bg_color(panel, ui_color(UI_COLOR_SURFACE), 0);
     lv_obj_set_style_bg_opa(panel, LV_OPA_COVER, 0);
@@ -401,21 +440,37 @@ void ui_settings_dialog_show(void)
     s_dd_end = add_row(panel, 183, "Week/day view end",
                         END_HOUR_OPTIONS, N_OPTS(END_HOUR_OPTIONS), cfg->view_end_hour, VALUE_HOUR);
 
+    /* The ambient clock face: off = the classic big clock, on = a smaller clock with the weather summary and wind
+     * compass. Applies at once and is saved straight away (see clock_style_cb()). */
+    lv_obj_t *style_lbl = lv_label_create(panel);
+    lv_label_set_text(style_lbl, "Clock with weather");
+    lv_obj_set_style_text_font(style_lbl, &gcal_font_14, 0);
+    lv_obj_set_style_text_color(style_lbl, ui_color(UI_COLOR_TEXT), 0);
+    lv_obj_set_pos(style_lbl, 24, 239);
+    lv_obj_t *style_sw = lv_switch_create(panel);
+    lv_obj_set_size(style_sw, 60, 30);
+    lv_obj_set_pos(style_sw, 280, 229);
+    lv_obj_set_style_bg_color(style_sw, ui_color(UI_COLOR_ACCENT), LV_PART_INDICATOR | LV_STATE_CHECKED);
+    if (cfg->clock_style == 1) {
+        lv_obj_add_state(style_sw, LV_STATE_CHECKED);
+    }
+    lv_obj_add_event_cb(style_sw, clock_style_cb, LV_EVENT_VALUE_CHANGED, NULL);
+
     lv_obj_t *pw_lbl = lv_label_create(panel);
     lv_label_set_text(pw_lbl, "Config web password");
     lv_obj_set_style_text_font(pw_lbl, &gcal_font_14, 0);
     lv_obj_set_style_text_color(pw_lbl, ui_color(UI_COLOR_TEXT), 0);
-    lv_obj_set_pos(pw_lbl, 24, 239);
+    lv_obj_set_pos(pw_lbl, 24, 285);
 
     s_pw_status_lbl = lv_label_create(panel);
     lv_obj_set_style_text_font(s_pw_status_lbl, &gcal_font_14, 0);
     lv_obj_set_style_text_color(s_pw_status_lbl, ui_color(UI_COLOR_TEXT_MUTED), 0);
-    lv_obj_set_pos(s_pw_status_lbl, 280, 239);
+    lv_obj_set_pos(s_pw_status_lbl, 280, 285);
     update_pw_status_label();
 
     lv_obj_t *pw_btn = lv_obj_create(panel);
     lv_obj_set_size(pw_btn, 80, 34);
-    lv_obj_set_pos(pw_btn, 350, 231);
+    lv_obj_set_pos(pw_btn, 350, 277);
     lv_obj_set_style_radius(pw_btn, 6, 0);
     lv_obj_set_style_bg_color(pw_btn, ui_color(UI_COLOR_NAV_BG), 0);
     lv_obj_set_style_bg_opa(pw_btn, LV_OPA_COVER, 0);
@@ -431,18 +486,19 @@ void ui_settings_dialog_show(void)
     lv_obj_t *note = lv_label_create(panel);
     lv_label_set_long_mode(note, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(note, 406);
-    lv_label_set_text(note, "Saving restarts the device to apply these. The config web "
-                             "server (everything except Wi-Fi, from a browser on your "
-                             "network) only runs once a password is set here.");
+    lv_label_set_text(note, "The clock switch applies at once. Saving restarts the device "
+                             "to apply the rest. The config web server (everything except "
+                             "Wi-Fi, from a browser on your network) only runs once a "
+                             "password is set here.");
     lv_obj_set_style_text_font(note, &gcal_font_14, 0);
     lv_obj_set_style_text_color(note, ui_color(UI_COLOR_TEXT_MUTED), 0);
-    lv_obj_set_pos(note, 24, 283);
+    lv_obj_set_pos(note, 24, 329);
 
     /* Cancel (140) + Save (190) + a 20px gap = 350, centered in the 480-
      * wide panel means 65px margin on each side. */
     lv_obj_t *cancel_btn = lv_obj_create(panel);
     lv_obj_set_size(cancel_btn, 140, 50);
-    lv_obj_set_pos(cancel_btn, 65, 336);
+    lv_obj_set_pos(cancel_btn, 65, 390);
     lv_obj_set_style_radius(cancel_btn, 6, 0);
     lv_obj_set_style_bg_color(cancel_btn, ui_color(UI_COLOR_NAV_BG), 0);
     lv_obj_set_style_bg_opa(cancel_btn, LV_OPA_COVER, 0);
@@ -457,7 +513,7 @@ void ui_settings_dialog_show(void)
 
     lv_obj_t *save_btn = lv_obj_create(panel);
     lv_obj_set_size(save_btn, 190, 50);
-    lv_obj_set_pos(save_btn, 225, 336);
+    lv_obj_set_pos(save_btn, 225, 390);
     lv_obj_set_style_radius(save_btn, 6, 0);
     lv_obj_set_style_bg_color(save_btn, ui_color(UI_COLOR_ACCENT), 0);
     lv_obj_set_style_bg_opa(save_btn, LV_OPA_COVER, 0);

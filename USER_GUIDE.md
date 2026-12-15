@@ -207,11 +207,12 @@ plain text, including on the SD card backup.
 | Refresh interval | 1, 2, 5, 10, 15, 30 or 60 min |
 | Week/day view start | 4 AM - 10 AM (written 4:00 - 10:00 in 24-hour style) |
 | Week/day view end | 5 PM - midnight (17:00 - 24:00 in 24-hour style) |
+| Clock with weather | A switch between the classic big clock (off) and the clock with the weather summary, wind compass and temperature graph (on). It **applies the moment you flip it** and is saved at once - no Save, no restart - so you can watch the ambient clock change. The same setting as *Ambient clock style* on the config page |
 | Config web password | Sets the password for the config page (below) |
 
-**Save & Restart** applies them. A value set on the config page that isn't
-one of these choices appears as an extra entry and is kept unless you pick
-something else.
+**Save & Restart** applies the dropdowns and the password. A value set on the
+config page that isn't one of these choices appears as an extra entry and is
+kept unless you pick something else.
 
 ## Config web page
 
@@ -289,7 +290,7 @@ touch (0 = padlock only).
 | Refresh interval | Seconds between syncs |
 | Firmware update URL | Where gear → Update fetches firmware from (optional). Must be `https://` |
 | Time format | **12-hour** (2:35 PM - the default) or **24-hour** (14:35). It applies to every time the display shows: the top bar's clock and "updated" time, the ambient clock (in 12-hour style a small AM/PM sits after the minutes), the Day and Week hour lists, event times in Day view, Up next and reminders, the weather panel's heading time, graph axes, low / high / gust times and hourly strip, and the hour choices in the Display dialog |
-| Ambient clock style | **Classic** (the big clock - the default) or **Clock, weather and wind compass**: a smaller clock top left with the weather summary, a wind compass with the last 24 hours of wind drawn as short lines from the rim ("wind stick"), a small 24-hour temperature graph, and today's and tomorrow's forecast. Needs the Home Assistant weather settings; tap the weather or compass for the details panel. Saving restarts the display |
+| Ambient clock style | **Classic** (the big clock - the default) or **Clock, weather and wind compass**: a smaller clock top left with the weather summary, a wind compass with the last 24 hours of wind drawn as short lines from the rim ("wind stick"), a small 24-hour temperature graph, and today's and tomorrow's forecast. Needs the Home Assistant weather settings; tap the weather or compass for the details panel. Saving restarts the display (the *Clock with weather* switch in gear → Display changes it without a restart) |
 | Screen timeout | Seconds without a touch before the clock or screensaver; 0 = never |
 | Week/day view hours | First and last hour shown in Week and Day view; also when the clock counts as daytime. Plain hours 0-24 on this page, whatever the Time format |
 | Calendar cache window | Days back (up to 90) and ahead (up to 365) to fetch |

@@ -225,6 +225,11 @@ void ui_clock_update(void);
 lv_obj_t *ui_clock_wx_create(lv_obj_t *parent);
 void ui_clock_wx_update(uint8_t pct);
 void ui_clock_wx_set_offset(int dx, int dy);
+void ui_clock_wx_destroy(void);
+
+/* Switches the ambient clock face live, with no restart: 0 = classic, 1 = clock, weather and wind compass. Sets
+ * ui_get_cfg()->clock_style, rebuilds the overlay's contents and redraws it. Persisting the setting is the caller's job. */
+void ui_clock_set_style(uint8_t style);
 
 /* --- event reminder pop-over (implemented in ui_reminder.c) - shows a
  * timed event's details starting 15 minutes before it's due --- */
