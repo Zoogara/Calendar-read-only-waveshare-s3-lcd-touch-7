@@ -155,9 +155,16 @@ static bool is_unusable_state(const char *s)
 /* "partly_cloudy" -> "Partly cloudy" */
 static void prettify_description(const char *in, char *out, size_t out_sz)
 {
+    /* "partly-cloudy-day" -> "Partly cloudy": the day/night ending is for the icon only. */
+    size_t len = strlen(in);
+    if (len > 4 && strcmp(in + len - 4, "-day") == 0) {
+        len -= 4;
+    } else if (len > 6 && strcmp(in + len - 6, "-night") == 0) {
+        len -= 6;
+    }
     size_t o = 0;
-    for (size_t i = 0; in[i] != '\0' && o + 1 < out_sz; i++) {
-        unsigned char c = (in[i] == '_') ? ' ' : (unsigned char)in[i];
+    for (size_t i = 0; i < len && o + 1 < out_sz; i++) {
+        unsigned char c = (in[i] == '_' || in[i] == '-') ? ' ' : (unsigned char)in[i];
         out[o] = (o == 0) ? (char)toupper(c) : (char)tolower(c);
         o++;
     }

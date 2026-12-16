@@ -114,6 +114,9 @@ static const weather_glyph_t s_weather_glyphs[] = {
     { "sunny",            "\xEF\x80\x8D" /* f00d day-sunny */,          "\xEF\x80\xAE" /* f02e night-clear */ },
     { "mostly_sunny",     "\xEF\x80\x8C" /* f00c day-sunny-overcast */, "\xEF\x82\x86" /* f086 night-alt-cloudy */ },
     { "partly_cloudy",    "\xEF\x80\x82" /* f002 day-cloudy */,         "\xEF\x82\x81" /* f081 night-alt-partly-cloudy */ },
+    /* The newer Bureau of Meteorology integration also sends these hyphenated forms. */
+    { "partly-cloudy-day",   "\xEF\x80\x82" /* f002 day-cloudy */,      "\xEF\x82\x81" /* f081 night-alt-partly-cloudy */ },
+    { "partly-cloudy-night", "\xEF\x82\x81" /* f081 night-alt-partly-cloudy */, "\xEF\x82\x81" },
     { "cloudy",           "\xEF\x80\x93" /* f013 cloudy */,             "\xEF\x80\x93" },
     { "cyclone",          "\xEF\x81\xB3" /* f073 hurricane */,          "\xEF\x81\xB3" },
     { "tropical_cyclone", "\xEF\x81\xB3" /* f073 hurricane */,          "\xEF\x81\xB3" },
