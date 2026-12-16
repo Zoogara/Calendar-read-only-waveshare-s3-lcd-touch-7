@@ -64,7 +64,7 @@ static lv_obj_t *s_compass;
 static lv_obj_t *s_ring_dir, *s_ring_speed, *s_ring_unit, *s_card[4];
 static lv_obj_t *s_gust;
 static lv_obj_t *s_fc_icon[2], *s_fc_text[2];
-static lv_obj_t *s_graph, *s_chart, *s_gmax, *s_gmin, *s_gx[3];
+static lv_obj_t *s_graph, *s_chart, *s_gmax, *s_gmid, *s_gmin, *s_gx[3];
 static lv_chart_series_t *s_ser;
 static time_t s_graph_end;              /* the history the chart shows (its end time); 0 = none yet */
 static int s_graph_pct = -1;
@@ -271,12 +271,16 @@ lv_obj_t *ui_clock_wx_create(lv_obj_t *parent)
     lv_obj_clear_flag(s_chart, LV_OBJ_FLAG_CLICKABLE);
     lv_chart_set_type(s_chart, LV_CHART_TYPE_LINE);
     lv_chart_set_point_count(s_chart, HA_HISTORY_POINTS);
-    lv_chart_set_div_line_count(s_chart, 2, 5);
+    lv_chart_set_div_line_count(s_chart, 3, 5);
     s_ser = lv_chart_add_series(s_chart, lv_color_hex(GRAPH_COLOR), LV_CHART_AXIS_PRIMARY_Y);
     s_gmax = mk_label(s_graph, &gcal_font_14);
     lv_obj_set_width(s_gmax, PLOT_X - 4);
     lv_obj_set_style_text_align(s_gmax, LV_TEXT_ALIGN_RIGHT, 0);
     lv_obj_set_pos(s_gmax, 0, 0);
+    s_gmid = mk_label(s_graph, &gcal_font_14);
+    lv_obj_set_width(s_gmid, PLOT_X - 4);
+    lv_obj_set_style_text_align(s_gmid, LV_TEXT_ALIGN_RIGHT, 0);
+    lv_obj_set_pos(s_gmid, 0, PLOT_Y + PLOT_H / 2 - 8);      /* centred on the middle grid line */
     s_gmin = mk_label(s_graph, &gcal_font_14);
     lv_obj_set_width(s_gmin, PLOT_X - 4);
     lv_obj_set_style_text_align(s_gmin, LV_TEXT_ALIGN_RIGHT, 0);
@@ -384,6 +388,9 @@ static void update_graph(uint8_t pct)
         if (hi - lo < 2.0f) {
             hi = lo + 2.0f;
         }
+        if (fmodf(hi - lo, 2.0f) != 0.0f) {
+            hi += 1.0f;   /* an even span, so the middle grid line is a whole number */
+        }
         lv_chart_set_range(s_chart, LV_CHART_AXIS_PRIMARY_Y, (lv_coord_t)lroundf(lo * 10.0f), (lv_coord_t)lroundf(hi * 10.0f));
         for (int i = 0; i < HA_HISTORY_POINTS; i++) {
             float v = h->s[0].v[i];
@@ -393,6 +400,8 @@ static void update_graph(uint8_t pct)
         char b[16];
         snprintf(b, sizeof(b), "%.0f", (double)hi);
         set_text(s_gmax, b);
+        snprintf(b, sizeof(b), "%.0f", (double)((lo + hi) / 2.0f));
+        set_text(s_gmid, b);
         snprintf(b, sizeof(b), "%.0f", (double)lo);
         set_text(s_gmin, b);
         time_t t_end = h->end, t_start = t_end - (time_t)(HA_HISTORY_POINTS - 1) * h->step_s;
@@ -410,6 +419,7 @@ static void update_graph(uint8_t pct)
         lv_chart_set_series_color(s_chart, s_ser, lv_color_hex(ui_darken(GRAPH_COLOR, pct)));
         lv_obj_set_style_line_color(s_chart, lv_color_hex(ui_darken(0x2A2C2E, pct)), LV_PART_MAIN);
         lv_obj_set_style_text_color(s_gmax, ui_color(ui_darken(WX_DIM, pct)), 0);
+        lv_obj_set_style_text_color(s_gmid, ui_color(ui_darken(WX_DIM, pct)), 0);
         lv_obj_set_style_text_color(s_gmin, ui_color(ui_darken(WX_DIM, pct)), 0);
         for (int i = 0; i < 3; i++) {
             lv_obj_set_style_text_color(s_gx[i], ui_color(ui_darken(WX_DIM, pct)), 0);
