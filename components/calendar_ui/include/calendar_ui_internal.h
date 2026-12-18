@@ -226,6 +226,8 @@ lv_obj_t *ui_clock_wx_create(lv_obj_t *parent);
 void ui_clock_wx_update(uint8_t pct);
 void ui_clock_wx_set_offset(int dx, int dy);
 void ui_clock_wx_destroy(void);
+/* The fire danger / UV line, hidden while an alert needs its place. */
+void ui_clock_wx_show_sun(bool show);
 /* Give the face's objects back / rebuild them while the weather panel is open (internal RAM). */
 void ui_clock_wx_suspend(void);
 void ui_clock_wx_resume(void);

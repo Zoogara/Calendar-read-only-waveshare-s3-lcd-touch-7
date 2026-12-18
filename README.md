@@ -602,6 +602,10 @@ for each of the last 24 hours, pointing where the wind came from and reaching fu
 older hours dimmer. Gust and the recent trend are under it, then a small **24-hour temperature graph** (the first line of the
 weather panel's "Last 24 hours" graph, from the same history, with its Y range and three times), and today's and
 tomorrow's forecast along the bottom left.
+Bottom centre, on the news feeds' line, are today's fire danger rating and UV maximum from the BOM sensors
+(`<prefix>fire_danger_0`, `uv_max_index_0`, `uv_category_0`, `uv_end_time_0`): in the feeds' dim colour when safe
+(fire "Moderate" or "No Rating", UV "Low", or after the sun protection period), otherwise yellow, orange, red or violet
+by level. An indoor air quality alert takes its place.
 It reads only what the weather panel already fetches (current reading, details, 24-hour wind history), so it adds no
 requests to Home Assistant, and tapping the weather or compass opens the same details panel. The face can also be
 switched from the display itself: the **Weather clock** / **Classic clock** button in the gear menu applies at once with no restart (the clock

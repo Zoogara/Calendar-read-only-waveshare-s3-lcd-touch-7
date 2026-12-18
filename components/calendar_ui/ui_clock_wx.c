@@ -24,6 +24,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 #include "ha_weather.h"
 #include "ha_wind_calc.h"
@@ -60,6 +61,7 @@ static lv_obj_t *s_parent;              /* what it was created in, to rebuild it
 static bool s_suspended;
 static int s_off_x, s_off_y;            /* the anti burn-in nudge, re-applied to a rebuilt face */
 static lv_obj_t *s_icon, *s_temp, *s_desc, *s_feels, *s_rain;
+static lv_obj_t *s_sun;                 /* fire danger and UV, bottom centre on the news feeds' line */
 static lv_obj_t *s_compass;
 static lv_obj_t *s_ring_dir, *s_ring_speed, *s_ring_unit, *s_card[4];
 static lv_obj_t *s_gust;
@@ -291,6 +293,9 @@ lv_obj_t *ui_clock_wx_create(lv_obj_t *parent)
         lv_obj_set_style_text_align(s_gx[i], i == 0 ? LV_TEXT_ALIGN_LEFT : i == 1 ? LV_TEXT_ALIGN_CENTER : LV_TEXT_ALIGN_RIGHT, 0);
         lv_obj_set_pos(s_gx[i], PLOT_X + (PLOT_W - 70) * i / 2, PLOT_Y + PLOT_H + 4);
     }
+    s_sun = mk_label(s_wx, &gcal_font_14);
+    lv_label_set_recolor(s_sun, true);
+    lv_obj_align(s_sun, LV_ALIGN_BOTTOM_MID, 0, -18);
     return s_wx;
 }
 
@@ -301,6 +306,7 @@ void ui_clock_wx_destroy(void)
     s_wx = NULL;
     s_suspended = false;
     s_compass = NULL;
+    s_sun = NULL;
     s_graph = NULL;
     s_chart = NULL;
     s_ser = NULL;
@@ -331,12 +337,56 @@ void ui_clock_wx_resume(void)
     }
 }
 
+void ui_clock_wx_show_sun(bool show)
+{
+    if (s_sun == NULL) {
+        return;
+    }
+    if (show) {
+        lv_obj_clear_flag(s_sun, LV_OBJ_FLAG_HIDDEN);
+    } else {
+        lv_obj_add_flag(s_sun, LV_OBJ_FLAG_HIDDEN);
+    }
+}
+
 void ui_clock_wx_set_offset(int dx, int dy)
 {
     s_off_x = dx;
     s_off_y = dy;
     if (s_wx != NULL) {
         lv_obj_set_pos(s_wx, dx, dy);
+    }
+}
+
+/* The warning colour for a BOM fire danger rating or UV category; 0 for the safe ones (fire "Moderate" or "No Rating",
+ * UV "Low"), which are drawn in the news feeds' colour. */
+static uint32_t fire_color(const char *r)
+{
+    return strcasecmp(r, "high") == 0 ? 0xFEDD3A : strcasecmp(r, "extreme") == 0 ? 0xF78100 :
+           strcasecmp(r, "catastrophic") == 0 ? 0xFF3B30 : 0;
+}
+
+static uint32_t uv_color(const char *c)
+{
+    return strcasecmp(c, "moderate") == 0 ? 0xFEDD3A : strcasecmp(c, "high") == 0 ? 0xF78100 :
+           strcasecmp(c, "very high") == 0 ? 0xFF3B30 : strcasecmp(c, "extreme") == 0 ? 0xB57BFF : 0;
+}
+
+/* "Fire: High    UV 13 Extreme" for the bottom centre, as LVGL recolour markup. */
+static void sun_line(const ha_weather_details_t *d, uint8_t pct, char *out, size_t sz)
+{
+    /* As the feed names: 30% of the way further to black than the day/night level. */
+    const uint32_t safe = ui_darken(UI_COLOR_TEXT_MUTED, (uint8_t)(pct + (100 - pct) * 30 / 100));
+    size_t n = 0;
+    out[0] = '\0';
+    if (d->fire[0]) {
+        uint32_t c = fire_color(d->fire);
+        n = snprintf(out, sz, "#%06lx Fire: %s#", (unsigned long)(c ? ui_darken(c, pct) : safe), d->fire);
+    }
+    if (d->uv_max[0] && n < sz) {
+        uint32_t c = d->uv_current ? uv_color(d->uv_cat) : 0;
+        snprintf(out + n, sz - n, "%s#%06lx UV %s %s#", n ? "      " : "",
+                 (unsigned long)(c ? ui_darken(c, pct) : safe), d->uv_max, d->uv_cat);
     }
 }
 
@@ -476,8 +526,10 @@ void ui_clock_wx_update(uint8_t pct)
     char feels[48] = "", rain[64] = "", speed[16] = "", unit[12] = "", wdir[24] = "", gust[64] = "";
     char fc[2][160] = { "", "" };
     const char *fc_icon[2] = { "", "" };
+    char sun[128] = "";
     const ha_weather_details_t *d = ha_weather_details_acquire();
     if (d != NULL) {
+        sun_line(d, pct, sun, sizeof(sun));
         if (d->feels.value[0]) {
             snprintf(feels, sizeof(feels), "Feels like %s%s", d->feels.value, d->feels.unit);
         }
@@ -506,6 +558,7 @@ void ui_clock_wx_update(uint8_t pct)
     ha_weather_details_release();
     set_text(s_feels, feels);
     set_text(s_rain, rain);
+    set_text(s_sun, sun);
     set_text(s_ring_speed, speed);
     set_text(s_ring_unit, unit);
     for (int i = 0; i < 2; i++) {

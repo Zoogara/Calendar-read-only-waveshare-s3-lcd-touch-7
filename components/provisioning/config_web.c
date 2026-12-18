@@ -446,7 +446,8 @@ static esp_err_t root_get_handler(httpd_req_t *req)
         "'Forecast entities read:\\n'+p+'short_text_0 \\u2026 _6\\n'+p+'icon_descriptor_0 \\u2026 _6\\n'"
         "+p+'temp_min_0 \\u2026 _6, '+p+'temp_max_0 \\u2026 _6\\n'"
         "+p+'rain_chance_0 \\u2026 _6, '+p+'rain_amount_range_0 \\u2026 _6\\n'"
-        "+p+'extended_text_0, '+p+'extended_text_1'"
+        "+p+'extended_text_0, '+p+'extended_text_1\\n'"
+        "+p+'fire_danger_0, '+p+'uv_max_index_0, '+p+'uv_category_0, '+p+'uv_end_time_0'"
         ":'No prefix - the forecast is left out.';}"
         "f.addEventListener('input',u);u();})();</script>");
     httpd_resp_sendstr_chunk(req,

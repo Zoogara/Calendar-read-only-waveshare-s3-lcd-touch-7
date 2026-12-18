@@ -83,6 +83,10 @@ typedef struct {
     ha_reading_t feels, wind, gust, wdir, rain, pressure;
     ha_reading_t co2, pm25, air, co;    /* indoor air monitor: CO2, PM2.5, and the overall rating ("good") in .value; co = carbon monoxide, ppm */
     ha_forecast_day_t days[HA_FORECAST_DAYS];
+    /* Today's BOM fire danger rating ("Moderate", "High", ...), UV maximum ("13") and UV category ("Extreme"), each empty
+     * if unknown; uv_current is false once today's sun protection period has ended. */
+    char fire[20], uv_max[8], uv_cat[16];
+    bool uv_current;
 } ha_weather_details_t;
 
 /* The latest details, or NULL if there are none or they're over ~45 minutes

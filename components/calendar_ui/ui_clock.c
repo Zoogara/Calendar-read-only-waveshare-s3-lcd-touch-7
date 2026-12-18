@@ -576,7 +576,8 @@ void ui_clock_update(void)
 
     /* The air quality alert: flashes once a second (this runs once a second) while the rating isn't "good". */
     char aq[24];
-    if (ha_weather_air_alert(aq, sizeof(aq))) {
+    const bool air_alert = ha_weather_air_alert(aq, sizeof(aq));
+    if (air_alert) {
         char msg[48];
         snprintf(msg, sizeof(msg), "Air quality: %s", aq);
         if (msg[13] >= 'a' && msg[13] <= 'z') {
@@ -618,6 +619,7 @@ void ui_clock_update(void)
     const bool wface = wx_style();
     if (wface) {
         ui_clock_wx_update(pct);
+        ui_clock_wx_show_sun(!air_alert);   /* the air quality alert takes the fire / UV line's place */
     }
     ha_weather_t wx;
     char wx_buf[64] = "";

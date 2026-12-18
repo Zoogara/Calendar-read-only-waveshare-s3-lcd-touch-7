@@ -247,6 +247,10 @@ void demo_build_data(int night)
     rd(&s_details.wdir, "NE", "");
     rd(&s_details.rain, "0.0", "mm");
     rd(&s_details.pressure, "1018.2", "hPa");
+    snprintf(s_details.fire, sizeof(s_details.fire), "High");
+    snprintf(s_details.uv_max, sizeof(s_details.uv_max), "8");
+    snprintf(s_details.uv_cat, sizeof(s_details.uv_cat), "Very High");
+    s_details.uv_current = !night;
     rd(&s_details.co2, "475", "ppm");
     rd(&s_details.pm25, "1.0", "\xC2\xB5g/m\xC2\xB3");
     rd(&s_details.air, "good", "");
