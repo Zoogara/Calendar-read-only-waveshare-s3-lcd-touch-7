@@ -13,6 +13,7 @@ has. For building, wiring and the background behind each feature, see
   left to come, today opens a few hours before the current time and other days at the top.
 - **Legend chips** (one per calendar, in its colour) - tap to hide or show
   that calendar. This lasts until the next restart.
+- **Alarm** - tap the time on the clock screen. Set the hour and minute, then **Set alarm**; it rings daily until you choose **Alarm off**. Tap anywhere to stop it (no snooze; it gives up after 10 minutes). Needs a speaker, see the README.
 - **Sync now** by tapping "updated HH:MM" at the top right (see
   *Top bar*). If a calendar can't be reached, the display keeps showing its
   last events until the next successful sync.
@@ -33,7 +34,7 @@ Left to right:
 | Padlock | Locks the screen now. Only there when a PIN is set - see *Screen lock* |
 | Clock icon | Turns the ambient clock on or off until the next restart. Dimmed = off: the display goes straight to the screensaver when idle instead |
 | Gear | Opens the menu: **Display** (settings dialog), **Weather clock** / **Classic clock** (switches the ambient clock face), **Setup**, **Update** - see below |
-| Time / "updated HH:MM" | The current time, and when the calendar last synced underneath. **Tap "updated" (or the time just above it) to sync now.** A **⚠** before "updated" means the last sync missed a calendar; it retries within 20 seconds |
+| Time / "updated HH:MM" | The current time, and when the calendar last synced underneath. **Tap the time to go back to the clock screen** (without locking). **Tap "updated" to sync now.** A **⚠** before "updated" means the last sync missed a calendar; it retries within 20 seconds |
 
 **Gear menu:** above its buttons it shows a status block:
 

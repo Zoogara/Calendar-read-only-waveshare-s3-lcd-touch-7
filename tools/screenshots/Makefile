@@ -11,6 +11,7 @@ CC      ?= cc
 CFLAGS  := -O1 -g -w -std=gnu11 -MMD -MP -DLV_CONF_KCONFIG_EXTERNAL_INCLUDE=\"sdkconfig.h\" -DHOST_RENDER \
            -Ishim -I$(LVGL) -I$(LVGL)/src \
            -I$(ROOT)/components/calendar_ui/include -I$(ROOT)/components/app_common/include \
+           -I$(ROOT)/components/alarm/include \
            -I$(ROOT)/components/gcal/include -I$(ROOT)/components/ha_weather/include \
            -I$(ROOT)/components/weather/include -I$(ROOT)/components/onthisday/include \
            -I$(ROOT)/components/rss_feed/include -I$(ROOT)/components/readlater/include -I$(ROOT)/components/provisioning/include \

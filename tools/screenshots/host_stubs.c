@@ -49,3 +49,11 @@ bool wifi_sta_get_status(wifi_sta_status_t *out)
     out->rssi = -52;
     return true;
 }
+
+/* The alarm (components/alarm) is hardware and flash: off, and silent, in the renderer. */
+#include "alarm.h"
+bool alarm_get(int *hour, int *minute) { *hour = 7; *minute = 0; return false; }
+void alarm_set(bool on, int hour, int minute) { (void)on; (void)hour; (void)minute; }
+void alarm_sound_start(void) {}
+void alarm_sound_stop(void) {}
+bool alarm_due(void) { return false; }

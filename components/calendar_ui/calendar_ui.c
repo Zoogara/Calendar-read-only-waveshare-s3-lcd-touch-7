@@ -232,6 +232,13 @@ static void ota_confirm_cb(lv_event_t *e)
     }
 }
 
+/* The time in the top bar: back to the ambient clock. */
+static void clock_label_cb(lv_event_t *e)
+{
+    (void)e;
+    ui_screensaver_show_clock();
+}
+
 static void updated_label_cb(lv_event_t *e)
 {
     (void)e;
@@ -536,6 +543,9 @@ static void build_top_bar(lv_obj_t *parent)
     lv_obj_set_style_text_font(s_clock_label, &gcal_font_14, 0);
     lv_obj_set_style_text_color(s_clock_label, ui_color(UI_COLOR_TEXT), 0);
     lv_obj_align(s_clock_label, LV_ALIGN_RIGHT_MID, -12, -9);
+    lv_obj_add_flag(s_clock_label, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_ext_click_area(s_clock_label, 14);
+    lv_obj_add_event_cb(s_clock_label, clock_label_cb, LV_EVENT_CLICKED, NULL);
 
     s_updated_label = lv_label_create(bar);
     lv_obj_set_style_text_font(s_updated_label, &gcal_font_14, 0);
@@ -545,7 +555,7 @@ static void build_top_bar(lv_obj_t *parent)
      * periodic refresh. Small text label, so extend the hit area well
      * beyond its tight bounding box (same reasoning as the nav arrows). */
     lv_obj_add_flag(s_updated_label, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_ext_click_area(s_updated_label, 16);
+    lv_obj_set_ext_click_area(s_updated_label, 3);      /* small, so it doesn't take taps meant for the time above */
     lv_obj_add_event_cb(s_updated_label, updated_label_cb, LV_EVENT_CLICKED, NULL);
 
     lv_obj_t *settings = lv_label_create(bar);

@@ -57,7 +57,7 @@
 #include "ha_weather.h"
 #include "onthisday.h"
 #include "readlater.h"
-#include "sound_test.h"
+#include "alarm.h"
 
 static const char *TAG = "main";
 static app_settings_t s_cfg;
@@ -447,6 +447,7 @@ void app_main(void)
     /* Bring the display up next regardless of whether setup is needed, so
      * show_provisioning_screen() below has something to draw on - see the
      * boot flow comment at the top of this file. */
+    alarm_init();   /* before the UI, and here because it reads flash (this task's stack is in internal RAM) */
     ESP_ERROR_CHECK(bsp_display_init());
 
     /* Settling delay before touching the SD SPI bus/CH422G CS: with no
@@ -587,6 +588,5 @@ void app_main(void)
         ESP_LOGI(TAG, "firmware %s, running from %s; last restart: %s", esp_app_get_description()->version,
                  rp ? rp->label : "?", ota_update_reset_reason());
     }
-    sound_test_start(); /* temporary speaker test */
     ESP_LOGI(TAG, "app_main done, UI + net_task running");
 }

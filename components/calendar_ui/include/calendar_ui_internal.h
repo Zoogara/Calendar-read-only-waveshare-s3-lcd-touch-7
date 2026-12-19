@@ -106,7 +106,19 @@ void ui_upnext_populate(lv_obj_t *root);
 void ui_upnext_title(char *out, size_t out_sz);
 void ui_upnext_release(void);
 
+/* The alarm screens (ui_alarm.c): setting it, opened by tapping the time on the ambient clock, and the ringing
+ * screen, which any tap stops. */
+void ui_alarm_init(void);
+void ui_alarm_open(void);
+void ui_alarm_close(void);
+bool ui_alarm_is_open(void);
+void ui_alarm_ring(void);
+void ui_alarm_stop(void);
+bool ui_alarm_ringing(void);
+
 /* --- screensaver (implemented in ui_screensaver.c) --- */
+bool ui_screensaver_locked(void);
+void ui_screensaver_show_clock(void);     /* calendar -> ambient clock, without locking */
 void ui_screensaver_init(void);
 
 /* One event scratch buffer shared by every view and the reminder check,
