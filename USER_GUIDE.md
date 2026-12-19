@@ -13,7 +13,8 @@ has. For building, wiring and the background behind each feature, see
   left to come, today opens a few hours before the current time and other days at the top.
 - **Legend chips** (one per calendar, in its colour) - tap to hide or show
   that calendar. This lasts until the next restart.
-- **Alarm** - tap the time on the clock screen. Set the hour and minute, then **Set alarm**; it rings daily until you choose **Alarm off**. Tap anywhere to stop it (no snooze; it gives up after 10 minutes). Needs a speaker, see the README.
+- **Alarm** - tap the time on the clock screen. Set the hour and minute, then **Set alarm**; it rings daily until you choose **Alarm off**. Tap anywhere to stop it (no snooze; it gives up after 10 minutes). The **Tone** button picks the sound (Chime, Bells, Marimba, Beeps or Birds) and plays it once; the timer uses it too. It starts soft and gets louder. Needs a speaker, see the README.
+- **Timer** - the same screen's **Timer** tab: set hours, minutes and seconds, then **Start**. The time left shows under the date on the clock; open the tab again to stop it. It does not survive a restart.
 - **Sync now** by tapping "updated HH:MM" at the top right (see
   *Top bar*). If a calendar can't be reached, the display keeps showing its
   last events until the next successful sync.

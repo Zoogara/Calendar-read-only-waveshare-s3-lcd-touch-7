@@ -106,13 +106,14 @@ void ui_upnext_populate(lv_obj_t *root);
 void ui_upnext_title(char *out, size_t out_sz);
 void ui_upnext_release(void);
 
-/* The alarm screens (ui_alarm.c): setting it, opened by tapping the time on the ambient clock, and the ringing
- * screen, which any tap stops. */
+/* The alarm and timer screens (ui_alarm.c): setting them, opened by tapping the time on the ambient clock, and the
+ * ringing screen, which any tap stops. */
 void ui_alarm_init(void);
 void ui_alarm_open(void);
 void ui_alarm_close(void);
 bool ui_alarm_is_open(void);
-void ui_alarm_ring(void);
+void ui_alarm_ring(bool timer);
+void ui_alarm_format_left(int seconds, char *out, size_t sz);   /* "4:59", "1:04:59" */
 void ui_alarm_stop(void);
 bool ui_alarm_ringing(void);
 

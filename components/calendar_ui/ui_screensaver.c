@@ -700,13 +700,15 @@ static void check_timer_cb(lv_timer_t *timer)
      * correct even while the calendar isn't what's on screen. */
     /* The alarm comes before everything else: wake a sleeping screen, then cover it. While it rings the display
      * state is left alone; a tap on the ringing screen is that screen's own. */
-    if (alarm_due()) {
+    const bool alarm_now = alarm_due();
+    const bool timer_now = alarm_timer_due();
+    if (alarm_now || timer_now) {
         ui_radar_close();
         ui_lock_keypad_close();
         if (s_state == DISPLAY_SLEEP) {
             go_ambient();
         }
-        ui_alarm_ring();
+        ui_alarm_ring(!alarm_now);
     }
 
     ui_reminder_tick(s_state == DISPLAY_CALENDAR && !ui_alarm_ringing());

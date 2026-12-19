@@ -659,7 +659,7 @@ void ui_clock_update(void)
     /* "Sun, 4 Oct" - strftime's %a/%b are the C locale's English
      * abbreviations; the day is formatted separately to avoid a leading
      * zero (or %e's leading space). */
-    char wday[8], mon[8], date_buf[48];
+    char wday[8], mon[8], date_buf[72];
     strftime(wday, sizeof(wday), "%a", &tm_now);
     strftime(mon, sizeof(mon), "%b", &tm_now);
     snprintf(date_buf, sizeof(date_buf), "%s, %d %s", wday, tm_now.tm_mday, mon);
@@ -671,7 +671,14 @@ void ui_clock_update(void)
         snprintf(date_buf + len, sizeof(date_buf) - len, "    Alarm %s:%02d%s%s", h, alarm_m,
                  h24 ? "" : " ", h24 ? "" : tfmt_ampm(false, alarm_h));
     }
-    static char s_last_date[48] = {0};
+    const int left = alarm_timer_remaining();
+    if (left > 0) {                 /* under the date; beside it on the weather face, which has no room below */
+        char t[16];
+        ui_alarm_format_left(left, t, sizeof(t));
+        const size_t len = strlen(date_buf);
+        snprintf(date_buf + len, sizeof(date_buf) - len, "%sTimer %s", wx_style() ? "    " : "\n", t);
+    }
+    static char s_last_date[72] = {0};
     set_label_if_changed(s_date_label, date_buf, s_last_date, sizeof(s_last_date));
 
     /* Nudge the whole group's position every ~10 minutes - see file
