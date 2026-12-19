@@ -429,10 +429,13 @@ static esp_err_t root_get_handler(httpd_req_t *req)
         { "ha_graph2_label", "Graph line 2 name in the legend (blank = the sensor's own name)", offsetof(app_settings_t, ha_graph2_label) },
     };
     for (size_t i = 0; i < sizeof(detail_fields) / sizeof(detail_fields[0]); i++) {
-        char head[160];
-        snprintf(head, sizeof(head), "<label>%s</label><input type='text' name='%s' value='",
-                 detail_fields[i].label, detail_fields[i].name);
-        httpd_resp_sendstr_chunk(req, head);
+        /* Sent in pieces: a fixed buffer cut long labels off before "value='", which showed the
+         * field blank and would have saved it blank. */
+        const char *head[] = {"<label>", detail_fields[i].label, "</label><input type='text' name='",
+                              detail_fields[i].name, "' value='"};
+        for (size_t k = 0; k < sizeof(head) / sizeof(head[0]); k++) {
+            httpd_resp_sendstr_chunk(req, head[k]);
+        }
         send_value_chunk(req, (const char *)s_cfg + detail_fields[i].off);
         httpd_resp_sendstr_chunk(req, "'>");
     }
