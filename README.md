@@ -377,9 +377,10 @@ delays (see "Idle screensaver" above) - harmless, just not useful.
 ## Alarm speaker
 
 The alarm (`components/alarm`) plays through an amplifier and speaker on the **UART2** connector: signal on its **TXD** pin
-(GPIO43), ground on its GND, with switch **SW1** set to UART2. The firmware takes that pin over at startup, so the serial
-log on the port labelled UART stops there; use the port labelled USB (which SW1 doesn't affect) for serial logs and
-flashing. The RS485 connector can't be used for this: its two terminals are one signal, driven by the backlight's GPIO16.
+(GPIO43), ground on its GND, with switch **SW1** set to UART2. So that startup messages aren't heard through it, the
+serial log comes out of the port labelled **USB** (which SW1 doesn't affect), and the bootloader logs nothing. A short
+blip from the chip's own boot ROM remains. The bootloader part takes effect only after flashing over USB; a firmware
+upload from the config page does not replace the bootloader. The RS485 connector can't be used for this: its two terminals are one signal, driven by the backlight's GPIO16.
 
 ## Backlight auto-dimming
 
