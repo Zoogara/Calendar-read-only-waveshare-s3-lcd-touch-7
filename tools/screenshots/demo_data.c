@@ -395,7 +395,7 @@ void demo_set_air(const char *rating) { snprintf(s_details.air.value, sizeof(s_d
 bool ha_weather_air_alert(char *out, size_t sz)       /* as ha_weather_details.c's */
 {
     out[0] = '\0';
-    if (s_details.air.value[0] == '\0' || strcasecmp(s_details.air.value, "good") == 0) {
+    if (strcasestr(s_details.air.value, "poor") == NULL) {
         return false;
     }
     snprintf(out, sz, "%s", s_details.air.value);

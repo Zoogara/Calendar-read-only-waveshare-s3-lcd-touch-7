@@ -419,7 +419,7 @@ static esp_err_t root_get_handler(httpd_req_t *req)
         { "ha_pressure_entity", "Air pressure sensor", offsetof(app_settings_t, ha_pressure_entity) },
         { "ha_co2_entity", "Indoor air: carbon dioxide sensor (ppm)", offsetof(app_settings_t, ha_co2_entity) },
         { "ha_pm25_entity", "Indoor air: PM2.5 sensor", offsetof(app_settings_t, ha_pm25_entity) },
-        { "ha_aq_entity", "Indoor air quality rating sensor (e.g. good) - anything but good flashes an alert on the clock", offsetof(app_settings_t, ha_aq_entity) },
+        { "ha_aq_entity", "Indoor air quality rating sensor (e.g. good) - poor or worse flashes an alert on the clock", offsetof(app_settings_t, ha_aq_entity) },
         { "ha_co_entity", "Carbon monoxide sensor (ppm) - above 20 ppm flashes a red alert on the clock", offsetof(app_settings_t, ha_co_entity) },
         { "ha_bom_prefix", "BOM forecast entity prefix (e.g. sensor.myplace_)", offsetof(app_settings_t, ha_bom_prefix) },
         { "ha_graph_entity", "Graph line 1, last 24 hours - end of the details panel (blank = the temperature sensor)", offsetof(app_settings_t, ha_graph_entity) },

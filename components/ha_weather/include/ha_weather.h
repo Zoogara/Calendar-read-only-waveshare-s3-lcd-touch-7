@@ -95,7 +95,7 @@ typedef struct {
 const ha_weather_details_t *ha_weather_details_acquire(void);
 void ha_weather_details_release(void);
 
-/* The indoor air quality rating when it is anything but "good" (copied into out, e.g. "poor"), else false: also false when the
+/* The indoor air quality rating when it is "poor" or worse (copied into out, e.g. "very poor"), else false: also false when the
  * rating isn't configured, is unknown or unavailable, or the details are stale - an offline sensor doesn't raise an alert.
  * Cheap; safe from the LVGL task (the ambient clock asks every second). */
 bool ha_weather_air_alert(char *out, size_t sz);

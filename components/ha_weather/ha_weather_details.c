@@ -337,8 +337,14 @@ bool ha_weather_air_alert(char *out, size_t sz)
     bool alert = false;
     out[0] = '\0';
     const ha_weather_details_t *d = ha_weather_details_acquire();     /* NULL when none or stale */
-    if (d != NULL && d->air.value[0] != '\0' && strcasecmp(d->air.value, "good") != 0) {
+    /* "poor", "very_poor" and "extremely_poor"; the milder ratings ("fair", "moderate") don't raise it. */
+    if (d != NULL && strcasestr(d->air.value, "poor") != NULL) {
         snprintf(out, sz, "%s", d->air.value);
+        for (char *c = out; *c != '\0'; c++) {
+            if (*c == '_') {
+                *c = ' ';
+            }
+        }
         alert = true;
     }
     ha_weather_details_release();

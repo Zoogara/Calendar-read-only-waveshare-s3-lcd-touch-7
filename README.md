@@ -678,7 +678,7 @@ sensors start as common names (`sensor.wind_speed`, `sensor.wind_gust`,
 `sensor.atmospheric_pressure_msl`, `sensor.weather_data`) that you will want to
 change to yours. A blank sensor field leaves its line out.
 
-**Air quality alert.** While the rating sensor's state (`ha_aq_entity`) is anything but "good" the ambient clock flashes
+**Air quality alert.** While the rating sensor's state (`ha_aq_entity`) is "poor", "very_poor" or "extremely_poor" the ambient clock flashes
 an amber "Air quality: Poor" at the bottom centre, once a second (shown on even seconds). An unknown or unavailable
 sensor, or details more than 45 minutes old, raise no alert - a sensor that has gone offline shouldn't alarm. It needs
 the clock to be showing, so it flashes only while someone is at the display (the screen is off when nobody is).
