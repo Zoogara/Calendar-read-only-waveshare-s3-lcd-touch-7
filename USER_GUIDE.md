@@ -59,10 +59,8 @@ Then the buttons:
 - **Display** - the settings dialog (see below).
 - **Setup** - erases the saved Wi-Fi and calendar settings and restarts into
   the setup portal. Asks first.
-- **Update** - downloads and installs new firmware from the *Firmware update
-  URL*, then restarts. Asks first; tells you if no URL is set, or if it isn't
-  an `https://` address (plain http is refused - anyone on the network could
-  swap in their own firmware).
+- **Update** - reminds you how to update: open the config page in a browser and
+  use **Firmware update** to upload the new `.bin`.
 
 ## When nobody's using it
 
@@ -299,7 +297,6 @@ touch (0 = padlock only).
 |---|---|
 | Timezone | A POSIX TZ string, e.g. `AEST-10AEDT,M10.1.0,M4.1.0/3` for Melbourne |
 | Refresh interval | Seconds between syncs |
-| Firmware update URL | Where gear → Update fetches firmware from (optional). Must be `https://` |
 | Time format | **12-hour** (2:35 PM - the default) or **24-hour** (14:35). It applies to every time the display shows: the top bar's clock and "updated" time, the ambient clock (in 12-hour style a small AM/PM sits after the minutes), the Day and Week hour lists, event times in Day view, Up next and reminders, the weather panel's heading time, graph axes, low / high / gust times and hourly strip, and the hour choices in the Display dialog |
 | Ambient clock style | **Classic** (the big clock - the default) or **Clock, weather and wind compass**: a smaller clock top left with the weather summary, a wind compass with the last 24 hours of wind drawn as short lines from the rim ("wind stick"), a small 24-hour temperature graph, and today's and tomorrow's forecast. Needs the Home Assistant weather settings; tap the weather or compass for the details panel. Saving restarts the display (the **Weather clock** / **Classic clock** button in the gear menu changes it without a restart) |
 | Screen timeout | Seconds without a touch before the clock or screensaver; 0 = never |

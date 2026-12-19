@@ -146,10 +146,6 @@ static esp_err_t root_get_handler(httpd_req_t *req)
         "searching \"POSIX TZ string &lt;your city&gt;\".</div>"
         "<label>Refresh interval (seconds)</label>"
         "<input type='number' name='refresh_interval_s' value='300' min='60'>"
-        "<label>Firmware update URL (optional)</label>"
-        "<input type='text' name='ota_url' placeholder='https://.../gcal_display.bin'>"
-        "<div class='hint'>HTTPS URL of a firmware .bin - leave blank if you "
-        "don't use the on-device \"Check for update\" option.</div>"
         "<button type='submit'>Save &amp; restart</button>"
         "</form></body></html>");
 
@@ -187,7 +183,6 @@ static esp_err_t save_post_handler(httpd_req_t *req)
     form_get(body, "sa_client_email", s_pending.sa_client_email, sizeof(s_pending.sa_client_email));
     form_get(body, "sa_private_key_pem", s_pending.sa_private_key_pem, sizeof(s_pending.sa_private_key_pem));
     form_get(body, "posix_tz", s_pending.posix_tz, sizeof(s_pending.posix_tz));
-    form_get(body, "ota_url", s_pending.ota_url, sizeof(s_pending.ota_url));
 
     char num[16];
     s_pending.refresh_interval_s = APP_SETTINGS_DEFAULT_REFRESH_S;
