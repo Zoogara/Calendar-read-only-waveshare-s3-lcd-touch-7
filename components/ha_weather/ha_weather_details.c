@@ -118,9 +118,10 @@ static bool build_template(const app_settings_t *cfg, char *t)
             cfg->ha_bom_prefix, HA_FORECAST_DAYS);
     }
     if (ok && cfg->ha_bom_prefix[0] != '\0') {
-        /* Fire danger and UV, today. An unknown end time counts as still current. */
+        /* Fire danger (and tomorrow's, for when BOM has blanked today's) and UV, today. An unknown end time counts as still current. */
         ok = append(t, &len,
             ",\"sun\":{%% set p = '%s' %%}{\"f\":{{ states(p~'fire_danger_0')|tojson }},"
+            "\"f1\":{{ states(p~'fire_danger_1')|tojson }},"
             "\"u\":{{ states(p~'uv_max_index_0')|tojson }},"
             "\"c\":{{ states(p~'uv_category_0')|tojson }},"
             "\"a\":{{ ((as_datetime(states(p~'uv_end_time_0'), now()) - now()).total_seconds() >= 0)|tojson }}}",
@@ -263,6 +264,13 @@ static esp_err_t fetch(const app_settings_t *cfg, ha_weather_details_t *out)
 
     cJSON *sun = cJSON_GetObjectItemCaseSensitive(root, "sun");
     copy_str(out->fire, sizeof(out->fire), cJSON_GetObjectItemCaseSensitive(sun, "f"));
+    if (out->fire[0] == '\0') {      /* BOM drops today's rating later in the day */
+        copy_str(out->fire, sizeof(out->fire), cJSON_GetObjectItemCaseSensitive(sun, "f1"));
+        if (strcasecmp(out->fire, "no rating") == 0) {
+            out->fire[0] = '\0';
+        }
+        out->fire_tomorrow = out->fire[0] != '\0';
+    }
     copy_str(out->uv_max, sizeof(out->uv_max), cJSON_GetObjectItemCaseSensitive(sun, "u"));
     copy_str(out->uv_cat, sizeof(out->uv_cat), cJSON_GetObjectItemCaseSensitive(sun, "c"));
     out->uv_current = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(sun, "a"));

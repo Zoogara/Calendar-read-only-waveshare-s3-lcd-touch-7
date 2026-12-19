@@ -87,6 +87,7 @@ typedef struct {
      * if unknown; uv_current is false once today's sun protection period has ended. */
     char fire[20], uv_max[8], uv_cat[16];
     bool uv_current;
+    bool fire_tomorrow;      /* `fire` is tomorrow's rating: today's was blank */
 } ha_weather_details_t;
 
 /* The latest details, or NULL if there are none or they're over ~45 minutes

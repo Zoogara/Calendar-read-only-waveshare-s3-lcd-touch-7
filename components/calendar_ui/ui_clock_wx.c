@@ -381,7 +381,8 @@ static void sun_line(const ha_weather_details_t *d, uint8_t pct, char *out, size
     out[0] = '\0';
     if (d->fire[0]) {
         uint32_t c = fire_color(d->fire);
-        n = snprintf(out, sz, "#%06lx Fire: %s#", (unsigned long)(c ? ui_darken(c, pct) : safe), d->fire);
+        n = snprintf(out, sz, "#%06lx %s: %s#", (unsigned long)(c ? ui_darken(c, pct) : safe),
+                     d->fire_tomorrow ? "Tmrw" : "Fire", d->fire);
     }
     if (d->uv_max[0] && n < sz) {
         uint32_t c = d->uv_current ? uv_color(d->uv_cat) : 0;
