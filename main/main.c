@@ -57,6 +57,7 @@
 #include "ha_weather.h"
 #include "onthisday.h"
 #include "readlater.h"
+#include "sound_test.h"
 
 static const char *TAG = "main";
 static app_settings_t s_cfg;
@@ -586,5 +587,6 @@ void app_main(void)
         ESP_LOGI(TAG, "firmware %s, running from %s; last restart: %s", esp_app_get_description()->version,
                  rp ? rp->label : "?", ota_update_reset_reason());
     }
+    sound_test_start(); /* temporary speaker test */
     ESP_LOGI(TAG, "app_main done, UI + net_task running");
 }
