@@ -1,3 +1,4 @@
+#include "mbedtls/ssl.h"
 #include "gcal_client.h"
 #include "url_encode.h"
 #include "event_text.h"
@@ -555,6 +556,17 @@ esp_err_t gcal_refresh_all(const app_settings_t *cfg, int window_past_days, int 
     return err;
 }
 
+/* Feed connections are capped at TLS 1.2: the handshake with Facebook's feed fails under
+ * TLS 1.3 (-0x7080). Everything else keeps the default - switching 1.3 off for the whole
+ * firmware broke the RSS and On This Day downloads. */
+static esp_err_t calendar_crt_bundle_attach(void *conf)
+{
+    if (ics_client_is_fetching()) {
+        mbedtls_ssl_conf_max_tls_version((mbedtls_ssl_config *)conf, MBEDTLS_SSL_VERSION_TLS1_2);
+    }
+    return esp_crt_bundle_attach(conf);
+}
+
 static esp_err_t refresh_all(const app_settings_t *cfg, int window_past_days, int window_future_days,
                              bool *out_all_ok)
 {
@@ -608,7 +620,7 @@ static esp_err_t refresh_all(const app_settings_t *cfg, int window_past_days, in
         .url = "https://www.googleapis.com/calendar/v3",
         .method = HTTP_METHOD_GET,
         .event_handler = http_event_handler,
-        .crt_bundle_attach = esp_crt_bundle_attach,
+        .crt_bundle_attach = calendar_crt_bundle_attach,
         .timeout_ms = 20000,
         .buffer_size = 4096,     /* response buffer */
         /* The OAuth access token in our own Authorization header can run
