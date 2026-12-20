@@ -26,6 +26,10 @@
 extern "C" {
 #endif
 
+/* True while ics_client_fetch() is making its request, so the shared client's TLS setup can
+ * treat feed connections differently (see gcal_client.c). */
+bool ics_client_is_fetching(void);
+
 /* Same shape/contract as fetch_one_calendar() in gcal_client.c (not
  * exposed there - this is the ICS-source counterpart gcal_refresh_all()
  * calls instead, based on cal->source). client is reused, not created

@@ -182,6 +182,14 @@ static ics_dt_mode_t dt_mode_for_line(const char *line, const char *value)
     return (len > 0 && value[len - 1] == 'Z') ? ICS_DT_UTC : ICS_DT_LOCAL;
 }
 
+/* Only the calendar task uses the shared client, so a plain flag is enough. */
+static bool s_fetching_feed;
+
+bool ics_client_is_fetching(void)
+{
+    return s_fetching_feed;
+}
+
 bool ics_client_fetch(esp_http_client_handle_t client, const app_calendar_cfg_t *cal,
                        uint8_t calendar_index, time_t time_min, time_t time_max,
                        gcal_event_t *out, int *inout_count, int max_out)
@@ -211,7 +219,9 @@ bool ics_client_fetch(esp_http_client_handle_t client, const app_calendar_cfg_t 
     esp_http_client_set_method(client, HTTP_METHOD_GET);
     esp_http_client_set_user_data(client, &resp);
 
+    s_fetching_feed = true;
     esp_err_t err = http_perform_with_retry(client);
+    s_fetching_feed = false;
     int status = esp_http_client_get_status_code(client);
 
     if (err != ESP_OK) {
