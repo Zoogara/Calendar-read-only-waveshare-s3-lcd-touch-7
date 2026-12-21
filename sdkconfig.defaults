@@ -61,7 +61,10 @@ CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
 CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ=240
 
 # --- mbedTLS (needed for TLS to googleapis.com + RSA-SHA256 JWT signing) ---
-CONFIG_MBEDTLS_HARDWARE_AES=y
+# Software AES: the hardware unit needs a DMA-capable block of internal RAM per TLS connection, and
+# when internal RAM is fragmented that allocation fails ("esp-aes: Failed to allocate memory"),
+# so calendar fetches fail. Slower, but the amounts of data here are small.
+CONFIG_MBEDTLS_HARDWARE_AES=n
 CONFIG_MBEDTLS_HARDWARE_MPI=y
 CONFIG_MBEDTLS_HARDWARE_SHA=y
 CONFIG_MBEDTLS_SSL_PROTO_TLS1_3=y
