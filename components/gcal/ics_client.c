@@ -1,3 +1,4 @@
+#include <strings.h>
 #include "ics_client.h"
 
 #include <string.h>
@@ -184,16 +185,34 @@ static ics_dt_mode_t dt_mode_for_line(const char *line, const char *value)
 
 /* Only the calendar task uses the shared client, so a plain flag is enough. */
 static bool s_fetching_feed;
+static bool s_not_calendar;
+
+/* True if the text contains a BEGIN:VCALENDAR line (property names are case-insensitive). */
+static bool looks_like_calendar(const char *text)
+{
+    for (const char *p = text; *p != '\0'; p++) {
+        if ((*p == 'B' || *p == 'b') && strncasecmp(p, "BEGIN:VCALENDAR", 15) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
 
 bool ics_client_is_fetching(void)
 {
     return s_fetching_feed;
 }
 
+bool ics_client_last_reply_was_not_calendar(void)
+{
+    return s_not_calendar;
+}
+
 bool ics_client_fetch(esp_http_client_handle_t client, const app_calendar_cfg_t *cal,
                        uint8_t calendar_index, time_t time_min, time_t time_max,
                        gcal_event_t *out, int *inout_count, int max_out)
 {
+    s_not_calendar = false;
     ESP_LOGI(TAG, "[%s] fetching ICS feed", cal->label);
 
     /* MALLOC_CAP_SPIRAM - an ICS feed is a full, unwindowed calendar
@@ -231,6 +250,17 @@ bool ics_client_fetch(esp_http_client_handle_t client, const app_calendar_cfg_t 
     }
     if (status != 200) {
         ESP_LOGW(TAG, "[%s] ICS HTTP %d", cal->label, status);
+        free(resp.data);
+        return false;
+    }
+
+    /* A 200 that isn't a calendar at all (Facebook answers an expired feed link with a short
+     * "Sorry, this URL is invalid or has expired." page, status 200) is a failed fetch, not an
+     * empty calendar: the calendar's previous events are kept and the refresh reports it. */
+    if (!looks_like_calendar(resp.data)) {
+        s_not_calendar = true;
+        ESP_LOGW(TAG, "[%s] reply is not an iCalendar feed (starts \"%.48s\") - is the link still valid?",
+                 cal->label, resp.data);
         free(resp.data);
         return false;
     }

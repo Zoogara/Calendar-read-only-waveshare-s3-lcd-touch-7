@@ -13,6 +13,10 @@
 extern "C" {
 #endif
 
+/* True if the last gcal_refresh_all() had failures and all of them were ICS links that no longer
+ * return a calendar: a short retry can't fix those, so the caller should wait the normal interval. */
+bool gcal_last_failure_was_bad_feed_only(void);
+
 /* window_past_days/window_future_days control how much of the calendar
  * is pulled around "now" - wide enough to cover a full month view plus
  * next/prev paging without re-fetching on every tap.

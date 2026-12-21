@@ -559,6 +559,15 @@ esp_err_t gcal_refresh_all(const app_settings_t *cfg, int window_past_days, int 
 /* Feed connections are capped at TLS 1.2: the handshake with Facebook's feed fails under
  * TLS 1.3 (-0x7080). Everything else keeps the default - switching 1.3 off for the whole
  * firmware broke the RSS and On This Day downloads. */
+/* Set by each refresh: true when it had failures and every one was a feed link that no longer
+ * returns a calendar. */
+static bool s_bad_feed_only;
+
+bool gcal_last_failure_was_bad_feed_only(void)
+{
+    return s_bad_feed_only;
+}
+
 static esp_err_t calendar_crt_bundle_attach(void *conf)
 {
     if (ics_client_is_fetching()) {
@@ -649,6 +658,8 @@ static esp_err_t refresh_all(const app_settings_t *cfg, int window_past_days, in
     int succeeded = 0;
     int cap_hit_by = 0;     /* calendars cut short by the event cap */
     int cap_skipped = 0;    /* calendars not fetched at all: no room left */
+    int bad_feeds = 0;      /* feed links that no longer return a calendar */
+    s_bad_feed_only = false;
     bool auth_header_set = true;
     for (int i = 0; i < cfg->calendar_count; i++) {
         const app_calendar_cfg_t *cal = &cfg->calendars[i];
@@ -717,6 +728,9 @@ static esp_err_t refresh_all(const app_settings_t *cfg, int window_past_days, in
              * warning icon, and a short retry). */
             int kept = event_store_copy_calendar((uint8_t)i, buf, MAX_FETCH_EVENTS, &count);
             ESP_LOGW(TAG, "[%s] fetch failed - keeping %d previous event(s)", cal->label, kept);
+            if (cal->source == APP_CAL_SOURCE_ICS && ics_client_last_reply_was_not_calendar()) {
+                bad_feeds++;
+            }
         }
     }
 
@@ -731,6 +745,7 @@ static esp_err_t refresh_all(const app_settings_t *cfg, int window_past_days, in
      * even one calendar came back, still publish: the calendars that
      * succeeded are fresh, and each one that failed has had its previous
      * events carried forward above, so nothing disappears. */
+    s_bad_feed_only = (attempted > succeeded) && (attempted - succeeded == bad_feeds);
     if (succeeded == 0 && attempted > 0) {
         ESP_LOGW(TAG, "refresh failed: 0 of %d calendar(s) reachable - keeping last-known data", attempted);
         log_heap_state("refresh failed");
