@@ -197,12 +197,25 @@ static void failures_leave_events_alone(void)
     count = 0;
     fake_http_serve("", 404, 0);
     CHECK(!ics_client_fetch(fake_http_client(), &cal, 0, T_MIN, T_MAX, ev, &count, MAXEV));
+    CHECK(!ics_client_last_reply_was_not_calendar());
     CHECK_INT(count, 0);
     fake_http_serve("", 200, -1);
     CHECK(!ics_client_fetch(fake_http_client(), &cal, 0, T_MIN, T_MAX, ev, &count, MAXEV));
     CHECK_INT(count, 0);
-    /* a 200 with no calendar in it is just an empty calendar */
-    CHECK(fetch("<html>not a calendar</html>"));
+    /* A 200 that isn't a calendar (an expired Facebook link answers like this) is a failure, and
+     * earlier calendars' events are untouched. An empty calendar is fine. */
+    strcpy(ev[0].summary, "Earlier");
+    count = 1;
+    fake_http_serve("Sorry, this URL is invalid or has expired.", 200, 0);
+    CHECK(!ics_client_fetch(fake_http_client(), &cal, 0, T_MIN, T_MAX, ev, &count, MAXEV));
+    CHECK_INT(count, 1);
+    CHECK_STR(ev[0].summary, "Earlier");
+    CHECK(ics_client_last_reply_was_not_calendar());
+    fake_http_serve("<html>not a calendar</html>", 200, 0);
+    CHECK(!ics_client_fetch(fake_http_client(), &cal, 0, T_MIN, T_MAX, ev, &count, MAXEV));
+    CHECK(fetch(WRAP("")));
+    CHECK_INT(count, 0);
+    CHECK(fetch("begin:vcalendar\r\nversion:2.0\r\nend:vcalendar\r\n"));
     CHECK_INT(count, 0);
 }
 

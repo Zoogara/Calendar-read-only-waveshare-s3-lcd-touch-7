@@ -30,6 +30,11 @@ extern "C" {
  * treat feed connections differently (see gcal_client.c). */
 bool ics_client_is_fetching(void);
 
+/* True if the most recent ics_client_fetch() failed only because the reply wasn't an iCalendar
+ * feed at all (an expired or revoked link). Retrying soon can't help, unlike a network or memory
+ * failure. */
+bool ics_client_last_reply_was_not_calendar(void);
+
 /* Same shape/contract as fetch_one_calendar() in gcal_client.c (not
  * exposed there - this is the ICS-source counterpart gcal_refresh_all()
  * calls instead, based on cal->source). client is reused, not created

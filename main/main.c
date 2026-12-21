@@ -325,18 +325,31 @@ static void net_task(void *arg)
                  * reason to leave 1-3 stale calendars on screen for
                  * up to a full refresh_interval_s when a short retry
                  * would very likely just work. */
-                ESP_LOGW(TAG, "calendar refresh partially failed (retrying in %ds)", RETRY_BACKOFF_S);
-                wait_ms = RETRY_BACKOFF_S * 1000;
+                if (gcal_last_failure_was_bad_feed_only()) {
+                    /* A feed link that no longer returns a calendar (expired or revoked) won't
+                     * come back in 20 seconds; retrying would refetch every calendar for nothing. */
+                    ESP_LOGW(TAG, "calendar refresh partially failed: a feed link no longer returns a calendar "
+                                  "(next try in the normal interval)");
+                } else {
+                    ESP_LOGW(TAG, "calendar refresh partially failed (retrying in %ds)", RETRY_BACKOFF_S);
+                    wait_ms = RETRY_BACKOFF_S * 1000;
+                }
             }
         } else {
             ESP_LOGW(TAG, "calendar refresh failed: %s (retrying in %ds)",
                      esp_err_to_name(err), RETRY_BACKOFF_S);
             calendar_ui_notify_sync_failed();
-            wait_ms = RETRY_BACKOFF_S * 1000;
-            if (++failed_cycles >= WIFI_RECONNECT_AFTER_FAILED_CYCLES) {
-                ESP_LOGW(TAG, "%d consecutive failed syncs - reconnecting Wi-Fi", failed_cycles);
-                wifi_sta_force_reconnect();
-                failed_cycles = 0;
+            if (gcal_last_failure_was_bad_feed_only()) {
+                /* Only dead feed links, so the network is fine: no quick retry, no Wi-Fi reconnect. */
+                ESP_LOGW(TAG, "every calendar failed, all of them feed links that no longer return a calendar "
+                              "(next try in the normal interval)");
+            } else {
+                wait_ms = RETRY_BACKOFF_S * 1000;
+                if (++failed_cycles >= WIFI_RECONNECT_AFTER_FAILED_CYCLES) {
+                    ESP_LOGW(TAG, "%d consecutive failed syncs - reconnecting Wi-Fi", failed_cycles);
+                    wifi_sta_force_reconnect();
+                    failed_cycles = 0;
+                }
             }
         }
         /* Home Assistant weather for the ambient clock (components/ha_weather).
