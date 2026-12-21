@@ -374,6 +374,14 @@ No sensor connected reads as a permanent "clear" (GPIO6 pulled low), which
 just means the display always settles into full sleep after the usual
 delays (see "Idle screensaver" above) - harmless, just not useful.
 
+## Alarm speaker
+
+The alarm (`components/alarm`) plays through an amplifier and speaker on the **UART2** connector: signal on its **TXD** pin
+(GPIO43), ground on its GND, with switch **SW1** set to UART2. So that startup messages aren't heard through it, the
+serial log comes out of the port labelled **USB** (which SW1 doesn't affect), and the bootloader logs nothing. A short
+blip from the chip's own boot ROM remains. The bootloader part takes effect only after flashing over USB; a firmware
+upload from the config page does not replace the bootloader. The RS485 connector can't be used for this: its two terminals are one signal, driven by the backlight's GPIO16.
+
 ## Backlight auto-dimming
 
 Two physical changes support the auto-dimming feature. A wire now runs
@@ -461,6 +469,10 @@ logging and `idf.py flash` over USB keep working exactly as before.
   there. Every log line goes to USB serial *and* UDP; lines logged before Wi-Fi
   is up wait in a 24 KB PSRAM buffer. Costs a few KB of PSRAM and ~3 KB of
   flash, nothing measurable of internal RAM. Unencrypted - LAN only.
+- **Update from a file:** config page -> **Firmware update**, choose
+  `gcal_display.bin` (the app image from `build/` or `build-dev/`, not a merged
+  image), then **Upload and install**. Works with any build. The display checks
+  the image and that it is this project's before switching to it, then restarts.
 - **Wireless update:** `GCAL_PASS=<config page password> tools/gcal_remote.py
   ota --device <display IP>` serves `build-dev/gcal_display.bin` and calls the
   config web server's `POST /ota`, which downloads it with `esp_https_ota` on its
@@ -473,9 +485,7 @@ logging and `idf.py flash` over USB keep working exactly as before.
   generated sdkconfig, leaving the default build alone - and send the display a
   dev build each time: a default build won't accept plain-http updates, so
   one wireless update later you'd need USB (or an https:// URL) again. Even a
-  dev build accepts `http://` only from `/ota`; the on-device Update button and
-  the configured *Firmware update URL* stay https-only, and the config page
-  warns in red when that URL is plain http.
+  dev build accepts `http://` only from `/ota`.
   **Did it take?** The script reads `GET /version` (same password; plain text:
   `version`, `slot`, `uptime_s`, `reset` (why it last restarted), `internal_free` and
   `internal_largest` (bytes)) before sending, and after the download waits for
@@ -602,7 +612,8 @@ for each of the last 24 hours, pointing where the wind came from and reaching fu
 older hours dimmer. Gust and the recent trend are under it, then a small **24-hour temperature graph** (the first line of the
 weather panel's "Last 24 hours" graph, from the same history, with its Y range and three times), and today's and
 tomorrow's forecast along the bottom left.
-Bottom centre, on the news feeds' line, are today's fire danger rating and UV maximum from the BOM sensors
+Bottom centre, on the news feeds' line, are today's fire danger rating and UV maximum from the BOM sensors (tomorrow's rating, marked "Tmrw",
+while today's is blank; `fire_danger_1`)
 (`<prefix>fire_danger_0`, `uv_max_index_0`, `uv_category_0`, `uv_end_time_0`): in the feeds' dim colour when safe
 (fire "Moderate" or "No Rating", UV "Low", or after the sun protection period), otherwise yellow, orange, red or violet
 by level. An indoor air quality alert takes its place.
@@ -678,7 +689,7 @@ sensors start as common names (`sensor.wind_speed`, `sensor.wind_gust`,
 `sensor.atmospheric_pressure_msl`, `sensor.weather_data`) that you will want to
 change to yours. A blank sensor field leaves its line out.
 
-**Air quality alert.** While the rating sensor's state (`ha_aq_entity`) is anything but "good" the ambient clock flashes
+**Air quality alert.** While the rating sensor's state (`ha_aq_entity`) is "poor", "very_poor" or "extremely_poor" the ambient clock flashes
 an amber "Air quality: Poor" at the bottom centre, once a second (shown on even seconds). An unknown or unavailable
 sensor, or details more than 45 minutes old, raise no alert - a sensor that has gone offline shouldn't alarm. It needs
 the clock to be showing, so it flashes only while someone is at the display (the screen is off when nobody is).
@@ -1218,8 +1229,8 @@ network or against someone who can touch the hardware**. What that means in prac
   `192.168.4.1`, so the Wi-Fi password and service-account key you type are sent unencrypted. Do
   setup with nobody else in Wi-Fi range; it only runs until setup is finished.
 - **Firmware updates** are https-only by default (the certificate is checked against ESP-IDF's
-  bundled root certificates), but images are **not signed** and the update URL is trusted
-  completely: point it only at a host you control. A *development* build additionally accepts a
+  bundled root certificates), but images are **not signed** and an uploaded or downloaded image is trusted
+  completely: install only files you built or trust. A *development* build additionally accepts a
   plain-http URL from the authenticated `/ota` trigger - never use one on a network you don't
   trust (see *Wireless logging and updates*). Rollback protects against a build that doesn't boot,
   not against a malicious one.
@@ -1273,14 +1284,11 @@ it to a different board revision or IDF version.
   "TF/SD card" below. No event cache, no logging - `sd_card_init()`'s
   mount is otherwise idle once boot finishes (and is in fact deinited
   right after boot, freeing its SPI bus/DMA resources — see below).
-- **Firmware updates are manual, https-only and unsigned** — gear → Update
-  downloads a `.bin` from the configured *Firmware update URL* (which must
-  be `https://`; the device refuses plain http) with `esp_https_ota` into the
-  spare `ota_0`/`ota_1` slot and restarts into it (`components/ota_update/`).
-  There's no automatic checking, version comparison or image signing: it
-  installs whatever that URL serves, so point it only at a host you control.
-  A development build (see *Wireless logging and updates*) additionally
-  accepts plain http from the authenticated `/ota` trigger.
+- **Firmware updates are manual and unsigned** — upload a `.bin` from the config
+  page's **Firmware update** section (or have `/ota` fetch one by URL); it goes into
+  the spare `ota_0`/`ota_1` slot and the display restarts into it
+  (`components/ota_update/`). There's no automatic checking, version comparison or
+  image signing, and the config page is plain http, so use a trusted network.
 
 ### Bring-up troubleshooting
 

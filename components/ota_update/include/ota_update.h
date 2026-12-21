@@ -1,6 +1,7 @@
 #pragma once
 
 #include <stdbool.h>
+#include <stddef.h>
 #include "esp_err.h"
 
 #ifdef __cplusplus
@@ -15,19 +16,18 @@ bool ota_update_url_is_insecure(const char *url);
  * i.e. the authenticated /ota trigger. The default build is https-only everywhere. */
 bool ota_update_http_allowed_in_build(void);
 
-/* Downloads the firmware .bin at `url` over HTTPS and writes it to the
- * inactive OTA partition. On ESP_OK, the new image is already set as the
- * boot partition for the next restart - the caller is responsible for
- * calling esp_restart() when it's ready to. Blocking; expect this to take
- * tens of seconds. No version check - always re-downloads and flashes
- * whatever is at the URL, so only call this when you know something new
- * has actually been published there.
- *
- * Must be called from a task with an internal-RAM stack, not a PSRAM one -
- * the flash write this performs needs the flash cache briefly disabled,
- * which asserts if the calling task's own stack isn't reachable during
- * that window. Same constraint as reconfigure_task in calendar_ui.c. */
-esp_err_t ota_update_check_and_apply(const char *url);
+/* Reads up to `len` bytes of an uploaded image into `buf`. Returns the count, or <= 0 if the upload broke off. */
+typedef int (*ota_update_read_fn)(void *ctx, char *buf, size_t len);
+
+/* Creates the task that ota_update_from_stream() uses. Call once, early, while internal RAM is plentiful. */
+void ota_update_upload_init(void);
+
+/* Writes a firmware image of `total` bytes, pulled through `read`, to the inactive OTA partition and
+ * makes it the boot image; the caller restarts. Blocks until done. The flash writes happen on an
+ * internal-RAM-stack task, so it may be called from a task with a PSRAM stack; `read` runs on that task.
+ * ESP_ERR_INVALID_SIZE: empty or larger than the partition. ESP_ERR_INVALID_VERSION: a valid image,
+ * but of a different project. ESP_ERR_INVALID_STATE: another update is running. */
+esp_err_t ota_update_from_stream(ota_update_read_fn read, void *ctx, size_t total);
 
 /* Runs the update on its own internal-RAM-stack task and restarts into the new image on
  * success; returns at once (ESP_OK once the task is started). `url` is copied. Used by the

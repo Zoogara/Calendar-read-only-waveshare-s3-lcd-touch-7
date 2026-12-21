@@ -258,6 +258,29 @@ static bool check_same_origin(httpd_req_t *req)
     return false;
 }
 
+/* Firmware update from a file: the raw .bin is the request body, so there is no multipart parsing. */
+static const char *FIRMWARE_SECTION_HTML =
+    "<h2>Firmware update</h2>"
+    "<div class='hint'>Choose a <b>gcal_display.bin</b> file and upload it. The display installs it and "
+    "restarts. Images are not signed, and this page is plain http: use a trusted network.</div>"
+    "<input type='file' id='fwfile' accept='.bin' hidden>"
+    "<div class='btn-row' style='margin-top:.4em;align-items:center'>"
+    "<label class='btn-cancel' for='fwfile' style='margin:0;font-weight:400;cursor:pointer'>Choose file</label>"
+    "<span class='hint' id='fwname'>No file chosen</span></div>"
+    "<div class='btn-row'><button type='button' id='fwbtn'>Upload and install</button></div>"
+    "<div class='hint' id='fwmsg'></div>"
+    "<script>(function(){"
+    "var f=document.getElementById('fwfile'),b=document.getElementById('fwbtn'),m=document.getElementById('fwmsg');"
+    "f.onchange=function(){document.getElementById('fwname').textContent=f.files[0]?f.files[0].name:'No file chosen'};"
+    "b.onclick=function(){"
+    "var file=f.files[0];if(!file){m.textContent='Choose a file first.';return;}"
+    "b.disabled=true;var x=new XMLHttpRequest();x.open('POST','/upload');"
+    "x.setRequestHeader('Content-Type','application/octet-stream');"
+    "x.upload.onprogress=function(e){if(e.lengthComputable)m.textContent='Uploading '+Math.round(100*e.loaded/e.total)+'%';};"
+    "x.onload=function(){m.textContent=x.responseText;b.disabled=x.status==200;};"
+    "x.onerror=function(){m.textContent='The connection dropped - check the display before trying again.';b.disabled=false;};"
+    "x.send(file);};})();</script>";
+
 /* After the main form (its own forms: nested ones aren't valid HTML). The backup is an ordinary form post
  * whose reply downloads; the restore has to send a binary file plus the passphrase, so it uses fetch(). */
 static const char *BACKUP_SECTION_HTML =
@@ -419,7 +442,7 @@ static esp_err_t root_get_handler(httpd_req_t *req)
         { "ha_pressure_entity", "Air pressure sensor", offsetof(app_settings_t, ha_pressure_entity) },
         { "ha_co2_entity", "Indoor air: carbon dioxide sensor (ppm)", offsetof(app_settings_t, ha_co2_entity) },
         { "ha_pm25_entity", "Indoor air: PM2.5 sensor", offsetof(app_settings_t, ha_pm25_entity) },
-        { "ha_aq_entity", "Indoor air quality rating sensor (e.g. good) - anything but good flashes an alert on the clock", offsetof(app_settings_t, ha_aq_entity) },
+        { "ha_aq_entity", "Indoor air quality rating sensor (e.g. good) - poor or worse flashes an alert on the clock", offsetof(app_settings_t, ha_aq_entity) },
         { "ha_co_entity", "Carbon monoxide sensor (ppm) - above 20 ppm flashes a red alert on the clock", offsetof(app_settings_t, ha_co_entity) },
         { "ha_bom_prefix", "BOM forecast entity prefix (e.g. sensor.myplace_)", offsetof(app_settings_t, ha_bom_prefix) },
         { "ha_graph_entity", "Graph line 1, last 24 hours - end of the details panel (blank = the temperature sensor)", offsetof(app_settings_t, ha_graph_entity) },
@@ -429,10 +452,13 @@ static esp_err_t root_get_handler(httpd_req_t *req)
         { "ha_graph2_label", "Graph line 2 name in the legend (blank = the sensor's own name)", offsetof(app_settings_t, ha_graph2_label) },
     };
     for (size_t i = 0; i < sizeof(detail_fields) / sizeof(detail_fields[0]); i++) {
-        char head[160];
-        snprintf(head, sizeof(head), "<label>%s</label><input type='text' name='%s' value='",
-                 detail_fields[i].label, detail_fields[i].name);
-        httpd_resp_sendstr_chunk(req, head);
+        /* Sent in pieces: a fixed buffer cut long labels off before "value='", which showed the
+         * field blank and would have saved it blank. */
+        const char *head[] = {"<label>", detail_fields[i].label, "</label><input type='text' name='",
+                              detail_fields[i].name, "' value='"};
+        for (size_t k = 0; k < sizeof(head) / sizeof(head[0]); k++) {
+            httpd_resp_sendstr_chunk(req, head[k]);
+        }
         send_value_chunk(req, (const char *)s_cfg + detail_fields[i].off);
         httpd_resp_sendstr_chunk(req, "'>");
     }
@@ -515,14 +541,6 @@ static esp_err_t root_get_handler(httpd_req_t *req)
              (unsigned)s_cfg->lock_after_min);
     httpd_resp_sendstr_chunk(req, lock_after);
 
-    /* The update URL must be https://: a plain-http one is refused by the device, and
-     * says so here in red rather than failing quietly when Update is tapped. */
-    const char *ota_hint = ota_update_url_is_insecure(s_cfg->ota_url) && s_cfg->ota_url[0]
-        ? "<div class='hint' style='color:#d93025'><b>This address is plain http://.</b> The device "
-          "will refuse to update from it - use an https:// address.</div>"
-        : "<div class='hint'>Use an https:// address: the firmware is downloaded and installed "
-          "without any signature check, so plain http:// would let anyone on the network "
-          "substitute their own. The device refuses http:// addresses.</div>";
     httpd_resp_sendstr_chunk(req,
         "<h2>Other</h2>"
         "<label>Timezone (POSIX TZ string)</label>"
@@ -534,16 +552,6 @@ static esp_err_t root_get_handler(httpd_req_t *req)
         "<div class='hint'>Find yours by searching \"POSIX TZ string &lt;your city&gt;\".</div>"
         "<label>Refresh interval (seconds)</label>"
         "<input type='number' name='refresh_interval_s' value='%u' min='60'>"
-        "<label>Firmware update URL (optional)</label>"
-        "<input type='text' name='ota_url' value='",
-        (unsigned)s_cfg->refresh_interval_s);
-    httpd_resp_sendstr_chunk(req, other);
-    send_value_chunk(req, s_cfg->ota_url);
-    snprintf(other, sizeof(other),
-        "' placeholder='https://.../gcal_display.bin'>%s",
-        ota_hint);
-    httpd_resp_sendstr_chunk(req, other);
-    snprintf(other, sizeof(other),
         "<label>Time format (every time shown on the display)</label>"
         "<select name='clock_24h'>"
         "<option value='0'%s>12-hour (2:35 PM)</option>"
@@ -608,6 +616,7 @@ static esp_err_t root_get_handler(httpd_req_t *req)
         "<a class='btn-cancel' href='/'>Cancel</a>"
         "</div>"
         "</form>",
+        (unsigned)s_cfg->refresh_interval_s,
         s_cfg->clock_24h ? "" : " selected", s_cfg->clock_24h ? " selected" : "",
         s_cfg->clock_style == 1 ? "" : " selected", s_cfg->clock_style == 1 ? " selected" : "",
         (unsigned)s_cfg->screen_timeout_s, (unsigned)s_cfg->view_start_hour, (unsigned)s_cfg->view_end_hour,
@@ -616,6 +625,7 @@ static esp_err_t root_get_handler(httpd_req_t *req)
         (unsigned)s_cfg->brightness_min_pct_x10, (double)s_cfg->brightness_min_pct_x10 / 10.0,
         (unsigned)s_cfg->brightness_max_lux, (unsigned)s_cfg->brightness_max_lux);
     httpd_resp_sendstr_chunk(req, other);
+    httpd_resp_sendstr_chunk(req, FIRMWARE_SECTION_HTML);
     httpd_resp_sendstr_chunk(req, BACKUP_SECTION_HTML);
 
     httpd_resp_sendstr_chunk(req, NULL);
@@ -684,7 +694,6 @@ static esp_err_t save_post_handler(httpd_req_t *req)
     form_get(body, "sa_client_email", s_cfg->sa_client_email, sizeof(s_cfg->sa_client_email));
     form_get(body, "sa_private_key_pem", s_cfg->sa_private_key_pem, sizeof(s_cfg->sa_private_key_pem));
     form_get(body, "posix_tz", s_cfg->posix_tz, sizeof(s_cfg->posix_tz));
-    form_get(body, "ota_url", s_cfg->ota_url, sizeof(s_cfg->ota_url));
 
     char num[16];
     if (form_get(body, "refresh_interval_s", num, sizeof(num))) {
@@ -904,8 +913,7 @@ static esp_err_t version_get_handler(httpd_req_t *req)
 }
 
 /* POST /ota?url=<firmware .bin URL> - the wireless-update trigger used by
- * tools/gcal_remote.py. Same Basic-auth password as the settings page; with
- * no url it uses the configured Firmware update URL. Returns straight away:
+ * tools/gcal_remote.py. Same Basic-auth password as the settings page. Returns straight away:
  * the download and restart happen on their own task. */
 /* POST /restart: restarts the display about a second after answering. Registered ONLY in a development
  * build (see config_web_start()): tools/gcal_remote.py ota uses it to start an update from a freshly
@@ -961,7 +969,7 @@ static esp_err_t ota_post_handler(httpd_req_t *req)
         httpd_resp_sendstr(req, "bad url: invalid percent-encoding, or too long\n");
         return ESP_OK;
     }
-    const char *use = decoded[0] ? decoded : s_cfg->ota_url;
+    const char *use = decoded;
     esp_err_t started = ota_update_start_background(use);
     if (started == ESP_ERR_NOT_SUPPORTED) {
         httpd_resp_set_status(req, "400 Bad Request");
@@ -976,13 +984,72 @@ static esp_err_t ota_post_handler(httpd_req_t *req)
     }
     if (started != ESP_OK) {
         httpd_resp_set_status(req, "400 Bad Request");
-        httpd_resp_sendstr(req, "no firmware URL given and none configured\n");
+        httpd_resp_sendstr(req, "no firmware URL given\n");
         return ESP_OK;
     }
     ESP_LOGI(TAG, "wireless update requested: %s", use);
     httpd_resp_set_status(req, "202 Accepted");
     httpd_resp_sendstr(req, "update started - the device restarts when it finishes\n");
     return ESP_OK;
+}
+
+static void restart_after_reply(void)
+{
+    static esp_timer_handle_t s_timer;
+    const esp_timer_create_args_t args = {.callback = restart_timer_cb, .name = "upload_restart"};
+    if (s_timer == NULL && esp_timer_create(&args, &s_timer) != ESP_OK) {
+        return;
+    }
+    esp_timer_start_once(s_timer, 1500 * 1000);
+}
+
+struct upload_body {
+    httpd_req_t *req;
+};
+
+static int upload_read(void *ctx, char *buf, size_t len)
+{
+    httpd_req_t *req = ((struct upload_body *)ctx)->req;
+    for (int tries = 0; tries < 4; tries++) {
+        int n = httpd_req_recv(req, buf, len);
+        if (n != HTTPD_SOCK_ERR_TIMEOUT) {
+            return n;
+        }
+    }
+    return -1;
+}
+
+/* POST /upload, body = the firmware .bin - the "Firmware update" section of the settings page. */
+static esp_err_t upload_post_handler(httpd_req_t *req)
+{
+    if (!check_auth(req)) {
+        return ESP_OK;
+    }
+    if (!check_same_origin(req)) {
+        return ESP_OK;
+    }
+    struct upload_body body = {.req = req};
+    ESP_LOGI(TAG, "firmware upload: %u bytes", (unsigned)req->content_len);
+    esp_err_t err = ota_update_from_stream(upload_read, &body, req->content_len);
+    httpd_resp_set_type(req, "text/plain");
+    if (err == ESP_OK) {
+        httpd_resp_sendstr(req, "Installed. The display is restarting - reload this page in about a minute.\n");
+        restart_after_reply();
+        return ESP_OK;
+    }
+    char msg[120];
+    if (err == ESP_ERR_INVALID_VERSION) {
+        snprintf(msg, sizeof(msg), "That firmware is for a different project. Nothing was changed.\n");
+    } else if (err == ESP_ERR_INVALID_SIZE) {
+        snprintf(msg, sizeof(msg), "That file is empty or too big. Nothing was changed.\n");
+    } else if (err == ESP_ERR_INVALID_STATE) {
+        snprintf(msg, sizeof(msg), "Another update is already running.\n");
+    } else {
+        snprintf(msg, sizeof(msg), "Update failed (%s). The current firmware is unchanged.\n", esp_err_to_name(err));
+    }
+    httpd_resp_set_status(req, "400 Bad Request");
+    httpd_resp_sendstr(req, msg);
+    return ESP_FAIL;            /* closes the connection: any unread body goes with it */
 }
 
 /* ---------------- encrypted settings backup (POST /backup, POST /restore) ----------------
@@ -1373,6 +1440,7 @@ void config_web_start(app_settings_t *cfg)
         return;
     }
     s_cfg = cfg;
+    ota_update_upload_init();
 
     httpd_config_t http_cfg = HTTPD_DEFAULT_CONFIG();
     http_cfg.stack_size = 8192;
@@ -1400,6 +1468,8 @@ void config_web_start(app_settings_t *cfg)
     httpd_register_uri_handler(s_server, &save_uri);
     httpd_uri_t ota_uri = {.uri = "/ota", .method = HTTP_POST, .handler = ota_post_handler};
     httpd_register_uri_handler(s_server, &ota_uri);
+    httpd_uri_t upload_uri = {.uri = "/upload", .method = HTTP_POST, .handler = upload_post_handler};
+    httpd_register_uri_handler(s_server, &upload_uri);
     httpd_uri_t version_uri = {.uri = "/version", .method = HTTP_GET, .handler = version_get_handler};
     httpd_register_uri_handler(s_server, &version_uri);
     httpd_uri_t backup_uri = {.uri = "/backup", .method = HTTP_POST, .handler = backup_post_handler};

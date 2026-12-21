@@ -57,6 +57,7 @@
  * root-caused - see git history on this file if that's ever worth
  * revisiting - so it was dropped once the zoom-free layout turned out to
  * already look right without it.) */
+#include "alarm.h"
 #include "calendar_ui_internal.h"
 #include "time_fmt.h"
 #include "ui_theme.h"
@@ -90,7 +91,7 @@ static lv_obj_t *s_mm_label;
 static lv_obj_t *s_ampm_label;      /* "AM"/"PM" after the minutes in 12-hour style; hidden in 24-hour */
 static lv_obj_t *s_bell_label;
 static lv_obj_t *s_co_label;        /* "CARBON MONOXIDE 35 ppm", red, flashing, above HA_CO_ALERT_PPM */
-static lv_obj_t *s_air_label;       /* "Air quality: Poor", flashing, while the indoor air rating (ha_aq_entity) isn't "good" */
+static lv_obj_t *s_air_label;       /* "Air quality: Poor", flashing, while the indoor air rating (ha_aq_entity) is "poor" or worse */
 static lv_obj_t *s_weather_row;
 static lv_obj_t *s_weather_icon;
 static lv_obj_t *s_weather_label;
@@ -219,6 +220,16 @@ static void date_pressed_cb(lv_event_t *e)
     ui_history_open();
 }
 
+/* Tap the time to set the alarm (ui_alarm.c) - on PRESSED, like the date. Not while locked: that touch is for
+ * the PIN keypad. */
+static void time_pressed_cb(lv_event_t *e)
+{
+    (void)e;
+    if (!ui_screensaver_locked()) {
+        ui_alarm_open();
+    }
+}
+
 /* Tap the weather for the details panel (ui_weather.c) - on PRESSED, for
  * the same reason as the date (see date_pressed_cb()'s registration). */
 static void weather_pressed_cb(lv_event_t *e)
@@ -254,6 +265,9 @@ static void build_children(void)
     } else {
         lv_obj_align(s_row, LV_ALIGN_CENTER, 0, 0);
     }
+
+    lv_obj_add_flag(s_row, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(s_row, time_pressed_cb, LV_EVENT_PRESSED, NULL);
 
     s_hh_label = lv_label_create(s_row);
     lv_label_set_recolor(s_hh_label, true);
@@ -308,7 +322,7 @@ static void build_children(void)
     lv_obj_add_flag(s_bell_label, LV_OBJ_FLAG_HIDDEN);
 
     /* Indoor air quality alert (ha_weather_air_alert()): bottom centre, between the corner icons, amber; ui_clock_update()
-     * flashes it - shown on even seconds, hidden on odd - for as long as the rating isn't "good". */
+     * flashes it - shown on even seconds, hidden on odd - for as long as the rating is "poor" or worse. */
     s_air_label = lv_label_create(s_cont);
     lv_obj_set_style_text_font(s_air_label, &gcal_font_20, 0);
     lv_obj_set_style_text_color(s_air_label, lv_color_hex(0xF9AB00), 0);
@@ -574,7 +588,7 @@ void ui_clock_update(void)
         s_last_colon_color = (int32_t)colon_color;
     }
 
-    /* The air quality alert: flashes once a second (this runs once a second) while the rating isn't "good". */
+    /* The air quality alert: flashes once a second (this runs once a second) while the rating is "poor" or worse. */
     char aq[24];
     const bool air_alert = ha_weather_air_alert(aq, sizeof(aq));
     if (air_alert) {
@@ -645,11 +659,26 @@ void ui_clock_update(void)
     /* "Sun, 4 Oct" - strftime's %a/%b are the C locale's English
      * abbreviations; the day is formatted separately to avoid a leading
      * zero (or %e's leading space). */
-    char wday[8], mon[8], date_buf[24];
+    char wday[8], mon[8], date_buf[72];
     strftime(wday, sizeof(wday), "%a", &tm_now);
     strftime(mon, sizeof(mon), "%b", &tm_now);
     snprintf(date_buf, sizeof(date_buf), "%s, %d %s", wday, tm_now.tm_mday, mon);
-    static char s_last_date[24] = {0};
+    int alarm_h, alarm_m;
+    if (alarm_get(&alarm_h, &alarm_m)) {
+        char h[4];
+        tfmt_clock_hour(h24, alarm_h, h, sizeof(h));
+        const size_t len = strlen(date_buf);
+        snprintf(date_buf + len, sizeof(date_buf) - len, "    Alarm %s:%02d%s%s", h, alarm_m,
+                 h24 ? "" : " ", h24 ? "" : tfmt_ampm(false, alarm_h));
+    }
+    const int left = alarm_timer_remaining();
+    if (left > 0) {                 /* under the date; beside it on the weather face, which has no room below */
+        char t[16];
+        ui_alarm_format_left(left, t, sizeof(t));
+        const size_t len = strlen(date_buf);
+        snprintf(date_buf + len, sizeof(date_buf) - len, "%sTimer %s", wx_style() ? "    " : "\n", t);
+    }
+    static char s_last_date[72] = {0};
     set_label_if_changed(s_date_label, date_buf, s_last_date, sizeof(s_last_date));
 
     /* Nudge the whole group's position every ~10 minutes - see file

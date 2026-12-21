@@ -30,6 +30,7 @@
  * the calendar. Reminder pop-ups only ever appear in DISPLAY_CALENDAR, so
  * they're held back while locked for free; the clock's bell still shows.
  */
+#include "alarm.h"
 #include "calendar_ui_internal.h"
 #include "calendar_ui.h"
 #include "board_bsp.h"
@@ -243,6 +244,7 @@ static void go_ambient(void)
 static void go_sleep(void)
 {
     ui_detail_close();
+    ui_alarm_close();
     ui_radar_close();
     ui_link_close();
     if (s_canvas == NULL) {
@@ -321,6 +323,11 @@ static void go_idle(bool presence)
     }
 }
 
+bool ui_screensaver_locked(void)
+{
+    return s_locked;
+}
+
 bool ui_screensaver_lock_available(void)
 {
     return ui_get_cfg()->lock_pin[0] != '\0';
@@ -347,6 +354,22 @@ void ui_screensaver_lock_now(void)
     /* Deferred: called from the padlock's click handler, and go_idle()
      * forces synchronous redraws. */
     lv_async_call(lock_now_async, NULL);
+}
+
+static void show_clock_async(void *arg)
+{
+    (void)arg;
+    if (s_state == DISPLAY_CALENDAR) {
+        go_ambient();
+    }
+    /* As for the padlock: the tap that asked for the clock mustn't wake the calendar again on the next tick. */
+    s_prev_idle_ms = lv_disp_get_inactive_time(NULL);
+}
+
+void ui_screensaver_show_clock(void)
+{
+    /* Deferred: called from a click handler, and go_ambient() forces synchronous redraws. */
+    lv_async_call(show_clock_async, NULL);
 }
 
 void ui_screensaver_keypad_dismissed(void)
@@ -675,7 +698,20 @@ static void check_timer_cb(lv_timer_t *timer)
      * actually decides whether the pop-over is allowed to show, so the
      * candidate-tracking underneath it (dismissed-list pruning etc.) stays
      * correct even while the calendar isn't what's on screen. */
-    ui_reminder_tick(s_state == DISPLAY_CALENDAR);
+    /* The alarm comes before everything else: wake a sleeping screen, then cover it. While it rings the display
+     * state is left alone; a tap on the ringing screen is that screen's own. */
+    const bool alarm_now = alarm_due();
+    const bool timer_now = alarm_timer_due();
+    if (alarm_now || timer_now) {
+        ui_radar_close();
+        ui_lock_keypad_close();
+        if (s_state == DISPLAY_SLEEP) {
+            go_ambient();
+        }
+        ui_alarm_ring(!alarm_now);
+    }
+
+    ui_reminder_tick(s_state == DISPLAY_CALENDAR && !ui_alarm_ringing());
 
     if (s_state != DISPLAY_SLEEP) {
         ambient_brightness_tick();
@@ -689,6 +725,17 @@ static void check_timer_cb(lv_timer_t *timer)
 
     /* An open keypad or history list nobody's using goes away, back to
      * the clock. */
+    if (ui_alarm_ringing()) {
+        if (s_state == DISPLAY_AMBIENT) {
+            ui_clock_update();
+        }
+        s_presence_away_since_ms = 0;
+        s_prev_idle_ms = idle_ms;
+        return;
+    }
+    if (ui_alarm_is_open() && idle_ms >= HISTORY_IDLE_CLOSE_MS) {
+        ui_alarm_close();
+    }
     if (ui_lock_keypad_is_open() && idle_ms >= KEYPAD_IDLE_CLOSE_MS) {
         ui_lock_keypad_close();
     }
@@ -711,7 +758,7 @@ static void check_timer_cb(lv_timer_t *timer)
     if (ui_feed_is_open() && idle_ms >= HISTORY_IDLE_CLOSE_MS) {
         ui_feed_close();
     }
-    bool overlay_open = ui_lock_keypad_is_open() || ui_history_is_open() || ui_weather_is_open() || ui_feed_is_open() || ui_radar_is_open();
+    bool overlay_open = ui_lock_keypad_is_open() || ui_history_is_open() || ui_weather_is_open() || ui_feed_is_open() || ui_radar_is_open() || ui_alarm_is_open();
 
     switch (s_state) {
     case DISPLAY_CALENDAR:
@@ -799,6 +846,7 @@ void ui_screensaver_init(void)
      * currently showing, regardless of calendar_ui's own view switching. */
     s_clock = ui_clock_create(lv_layer_top());
     ui_reminder_init(lv_layer_top());
+    ui_alarm_init();              /* the ringing screen: built now so nothing is allocated when the alarm goes off */
     ui_radar_init();              /* the radar page's loader task (parked until the page is opened) */
     ui_link_init();               /* the link card: hidden until an item on the news-feed or "On this day" page is tapped */
     ui_detail_init();             /* above the reminder card on the top layer; hidden until an event is tapped */
@@ -836,6 +884,7 @@ void calendar_ui_free_memory_for_update(void)
     if (!bsp_lvgl_lock(3000)) {
         return;
     }
+    ui_alarm_close();
     ui_radar_close();
     ui_weather_close();
     ui_link_close();
@@ -851,7 +900,7 @@ void calendar_ui_free_memory_for_update(void)
 
 bool calendar_ui_panel_open(void)
 {
-    return ui_weather_is_open() || ui_history_is_open() || ui_feed_is_open() || ui_detail_is_open() || ui_radar_is_open() || ui_link_is_open();
+    return ui_weather_is_open() || ui_history_is_open() || ui_feed_is_open() || ui_detail_is_open() || ui_radar_is_open() || ui_link_is_open() || ui_alarm_is_open();
 }
 
 bool calendar_ui_wait_wake(uint32_t timeout_ms)

@@ -9,7 +9,6 @@
 #include "board_bsp.h"
 #include "event_store.h"
 #include "provisioning.h"
-#include "ota_update.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -171,7 +170,6 @@ static void today_btn_event_cb(lv_event_t *e)
  * issue as the earlier "Reset & Setup" button fix). */
 static const char *s_settings_menu_btns[] = {"Display", "", "Setup", "Update", "Cancel", ""};   /* [1] is set when the menu opens (settings_btn_cb) */
 static const char *s_reconfigure_btns[] = {"Cancel", "Reset", ""};
-static const char *s_ota_confirm_btns[] = {"Cancel", "Update", ""};
 
 /* provisioning_clear() does a real NVS flash write, which needs ESP-IDF to
  * briefly disable the flash cache - and it asserts that whatever task is
@@ -201,35 +199,11 @@ static void reconfigure_confirm_cb(lv_event_t *e)
     }
 }
 
-/* esp_https_ota's flash write has the same internal-RAM-stack requirement
- * as provisioning_clear() above, hence its own dedicated task rather than
- * calling ota_update_check_and_apply() straight from the LVGL callback. */
-static void ota_task(void *arg)
+/* The time in the top bar: back to the ambient clock. */
+static void clock_label_cb(lv_event_t *e)
 {
-    (void)arg;
-    esp_err_t err = ota_update_check_and_apply(s_cfg->ota_url);
-    if (err == ESP_OK) {
-        ESP_LOGI(TAG, "OTA update applied, restarting");
-        vTaskDelay(pdMS_TO_TICKS(1000));
-        esp_restart();
-    }
-    ESP_LOGW(TAG, "OTA update failed: %s", esp_err_to_name(err));
-    if (bsp_lvgl_lock(2000)) {
-        lv_obj_t *mbox = lv_msgbox_create(NULL, "Update failed", esp_err_to_name(err), NULL, true);
-        lv_obj_center(mbox);
-        bsp_lvgl_unlock();
-    }
-    vTaskDelete(NULL);
-}
-
-static void ota_confirm_cb(lv_event_t *e)
-{
-    lv_obj_t *mbox = lv_event_get_current_target(e);
-    uint16_t btn_id = lv_msgbox_get_active_btn(mbox);
-    lv_msgbox_close(mbox);
-    if (btn_id == 1) { /* "Update" */
-        xTaskCreate(ota_task, "ota_update", 8192, NULL, 5, NULL);
-    }
+    (void)e;
+    ui_screensaver_show_clock();
 }
 
 static void updated_label_cb(lv_event_t *e)
@@ -258,30 +232,11 @@ static void settings_menu_cb(lv_event_t *e)
         lv_obj_center(confirm);
         lv_obj_add_event_cb(confirm, reconfigure_confirm_cb, LV_EVENT_VALUE_CHANGED, NULL);
     } else if (btn_id == 3) { /* "Update" */
-        if (s_cfg->ota_url[0] == '\0') {
-            lv_obj_t *info = lv_msgbox_create(NULL, "No update URL set",
-                "Set a firmware update URL from the Wi-Fi setup portal (gear "
-                "icon -> Setup) first.", NULL, true);
-            lv_obj_center(info);
-            return;
-        }
-        if (ota_update_url_is_insecure(s_cfg->ota_url)) {
-            lv_obj_t *info = lv_msgbox_create(NULL, "Update URL isn't https",
-                "This firmware only updates from an https:// address - a plain "
-                "http:// one could be swapped for someone else's firmware. Change "
-                "the update URL (config web page or gear icon -> Setup).", NULL, true);
-            lv_obj_set_width(info, 420);
-            lv_obj_center(info);
-            return;
-        }
-        lv_obj_t *confirm = lv_msgbox_create(NULL, "Check for update?",
-            "Downloads and installs the firmware at the configured update "
-            "URL, then restarts. There's no version check, so only do this "
-            "when you know something new has actually been published there.",
-            s_ota_confirm_btns, false);
-        lv_obj_set_width(confirm, 420);
-        lv_obj_center(confirm);
-        lv_obj_add_event_cb(confirm, ota_confirm_cb, LV_EVENT_VALUE_CHANGED, NULL);
+        lv_obj_t *info = lv_msgbox_create(NULL, "Firmware update",
+            "Open this display's settings page in a web browser and use "
+            "\"Firmware update\" to upload the new file.", NULL, true);
+        lv_obj_set_width(info, 420);
+        lv_obj_center(info);
     }
 }
 
@@ -536,6 +491,9 @@ static void build_top_bar(lv_obj_t *parent)
     lv_obj_set_style_text_font(s_clock_label, &gcal_font_14, 0);
     lv_obj_set_style_text_color(s_clock_label, ui_color(UI_COLOR_TEXT), 0);
     lv_obj_align(s_clock_label, LV_ALIGN_RIGHT_MID, -12, -9);
+    lv_obj_add_flag(s_clock_label, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_ext_click_area(s_clock_label, 14);
+    lv_obj_add_event_cb(s_clock_label, clock_label_cb, LV_EVENT_CLICKED, NULL);
 
     s_updated_label = lv_label_create(bar);
     lv_obj_set_style_text_font(s_updated_label, &gcal_font_14, 0);
@@ -545,7 +503,7 @@ static void build_top_bar(lv_obj_t *parent)
      * periodic refresh. Small text label, so extend the hit area well
      * beyond its tight bounding box (same reasoning as the nav arrows). */
     lv_obj_add_flag(s_updated_label, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_ext_click_area(s_updated_label, 16);
+    lv_obj_set_ext_click_area(s_updated_label, 3);      /* small, so it doesn't take taps meant for the time above */
     lv_obj_add_event_cb(s_updated_label, updated_label_cb, LV_EVENT_CLICKED, NULL);
 
     lv_obj_t *settings = lv_label_create(bar);

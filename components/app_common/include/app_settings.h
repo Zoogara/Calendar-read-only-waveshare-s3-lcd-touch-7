@@ -206,7 +206,7 @@ typedef struct {
     char ha_rain_entity[64];
     char ha_pressure_entity[64];
     /* An indoor air quality monitor (e.g. IKEA ALPSTUGA): carbon dioxide, PM2.5 and its overall rating, on a line of the
-     * weather page. A rating (ha_aq_entity's state, e.g. "good") other than "good" makes the ambient clock flash an
+     * weather page. A rating (ha_aq_entity's state, e.g. "good") of "poor" or worse makes the ambient clock flash an
      * alert. Blank = left out; the alert needs ha_aq_entity. */
     char ha_co2_entity[64];
     char ha_pm25_entity[64];
