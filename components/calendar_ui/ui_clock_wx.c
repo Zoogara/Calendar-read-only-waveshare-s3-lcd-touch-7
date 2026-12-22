@@ -53,10 +53,10 @@
 #define PLOT_W        (GRAPH_W - PLOT_X)
 #define PLOT_H        80
 #define GRAPH_COLOR   0x8AB4F8
-#define WARN_W        56                /* the warning icon: a triangle, top right (the compass's top is at y 34) */
-#define WARN_H        50
+#define WARN_W        28                /* the warning icon: a triangle, top right (the compass's top is at y 34) */
+#define WARN_H        25
 #define WARN_X        (800 - 24 - WARN_W)
-#define WARN_Y        10
+#define WARN_Y        14
 #define WARN_AMBER    0xF9AB00
 #define WARN_RED      0xFF3B30
 #define STICK_NEWEST_PCT 0             /* darken percentages: the oldest hour's line is the dimmest */
@@ -206,10 +206,10 @@ static void warn_draw_cb(lv_event_t *e)
     lv_draw_rect_dsc_init(&m);
     m.bg_color = lv_color_hex(0x000000);
     m.bg_opa = LV_OPA_COVER;
-    m.radius = 2;
-    lv_area_t bar = { cx - 3, a.y1 + 18, cx + 3, a.y2 - 16 };
+    m.radius = 1;
+    lv_area_t bar = { cx - 1, a.y1 + 9, cx + 1, a.y2 - 8 };
     lv_draw_rect(ctx, &m, &bar);
-    lv_area_t dot = { cx - 3, a.y2 - 11, cx + 3, a.y2 - 6 };
+    lv_area_t dot = { cx - 1, a.y2 - 5, cx + 1, a.y2 - 3 };
     lv_draw_rect(ctx, &m, &dot);
 }
 
@@ -351,7 +351,7 @@ lv_obj_t *ui_clock_wx_create(lv_obj_t *parent)
     lv_obj_set_pos(s_warn, WARN_X, WARN_Y);
     lv_obj_clear_flag(s_warn, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_flag(s_warn, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_HIDDEN);
-    lv_obj_set_ext_click_area(s_warn, 24);
+    lv_obj_set_ext_click_area(s_warn, 30);      /* a small icon: a generous touch area */
     lv_obj_add_event_cb(s_warn, warn_draw_cb, LV_EVENT_DRAW_MAIN_END, NULL);
     lv_obj_add_event_cb(s_warn, warn_pressed_cb, LV_EVENT_PRESSED, NULL);
     s_warn_count = mk_label(s_wx, &gcal_font_20);
@@ -566,7 +566,7 @@ static void update_warning(uint8_t pct)
             lv_obj_set_style_text_color(s_warn_count, ui_color(ui_darken(urgent ? WARN_RED : WARN_AMBER, pct)), 0);
             lv_obj_update_layout(s_warn_count);
             lv_obj_align(s_warn_count, LV_ALIGN_TOP_LEFT, WARN_X - 10 - lv_obj_get_width(s_warn_count),
-                         WARN_Y + (WARN_H - lv_obj_get_height(s_warn_count)) / 2 + 6);
+                         WARN_Y + (WARN_H - lv_obj_get_height(s_warn_count)) / 2 + 2);
             lv_obj_clear_flag(s_warn_count, LV_OBJ_FLAG_HIDDEN);
         } else {
             lv_obj_add_flag(s_warn_count, LV_OBJ_FLAG_HIDDEN);
