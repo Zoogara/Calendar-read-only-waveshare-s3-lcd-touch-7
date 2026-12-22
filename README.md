@@ -627,8 +627,7 @@ carbon monoxide), the bell and the news-feed icons work as on the classic clock.
 ![Clock and weather face](docs/clock_weather.png)
 
 **Weather warnings.** While a Bureau of Meteorology warning is active, a warning triangle appears top right on this
-face (red for a tropical cyclone or tsunami warning, amber otherwise, with the number beside it when there is more
-than one). Tapping it opens a screen with each warning: its title and when it runs out, the areas it is in force for, the
+face (red for a tropical cyclone or tsunami warning, amber otherwise). Tapping it opens a screen with each warning: its title and when it runs out, the areas it is in force for, the
 BOM's summary, safety advice and next update. They come from the integration's `<prefix>warnings` sensor, with its
 *Warning enrichment* option on, read with one request every ~5 minutes (`components/ha_weather/ha_warnings.c`).
 

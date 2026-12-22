@@ -68,7 +68,7 @@ static bool s_suspended;
 static int s_off_x, s_off_y;            /* the anti burn-in nudge, re-applied to a rebuilt face */
 static lv_obj_t *s_icon, *s_temp, *s_desc, *s_feels, *s_rain;
 static lv_obj_t *s_sun;                 /* fire danger and UV, bottom centre on the news feeds' line */
-static lv_obj_t *s_warn, *s_warn_count; /* the weather warning icon, top right, and how many when more than one */
+static lv_obj_t *s_warn;                /* the weather warning icon, top right */
 static int s_warn_n = -1;               /* what it shows: -1 = not set yet, 0 = hidden */
 static bool s_warn_urgent;
 static uint8_t s_warn_pct;
@@ -354,8 +354,6 @@ lv_obj_t *ui_clock_wx_create(lv_obj_t *parent)
     lv_obj_set_ext_click_area(s_warn, 30);      /* a small icon: a generous touch area */
     lv_obj_add_event_cb(s_warn, warn_draw_cb, LV_EVENT_DRAW_MAIN_END, NULL);
     lv_obj_add_event_cb(s_warn, warn_pressed_cb, LV_EVENT_PRESSED, NULL);
-    s_warn_count = mk_label(s_wx, &gcal_font_20);
-    lv_obj_add_flag(s_warn_count, LV_OBJ_FLAG_HIDDEN);
     s_warn_n = -1;
     return s_wx;
 }
@@ -369,7 +367,6 @@ void ui_clock_wx_destroy(void)
     s_compass = NULL;
     s_sun = NULL;
     s_warn = NULL;
-    s_warn_count = NULL;
     s_warn_n = -1;
     s_graph = NULL;
     s_chart = NULL;
@@ -544,8 +541,8 @@ static void update_graph(uint8_t pct)
     lv_obj_clear_flag(s_graph, LV_OBJ_FLAG_HIDDEN);
 }
 
-/* The warning icon: hidden with no active BOM warning; its colour follows urgency and the day/night level, and a count
- * stands beside it when more than one bulletin is active. Only touched when something changed. */
+/* The warning icon: hidden with no active BOM warning; its colour follows urgency and the day/night level. Only
+ * touched when something changed. */
 static void update_warning(uint8_t pct)
 {
     bool urgent = false;
@@ -558,18 +555,6 @@ static void update_warning(uint8_t pct)
             lv_obj_invalidate(s_warn);
         } else {
             lv_obj_add_flag(s_warn, LV_OBJ_FLAG_HIDDEN);
-        }
-        if (n > 1) {
-            char b[16];
-            snprintf(b, sizeof(b), "%d", n);
-            set_text(s_warn_count, b);
-            lv_obj_set_style_text_color(s_warn_count, ui_color(ui_darken(urgent ? WARN_RED : WARN_AMBER, pct)), 0);
-            lv_obj_update_layout(s_warn_count);
-            lv_obj_align(s_warn_count, LV_ALIGN_TOP_LEFT, WARN_X - 10 - lv_obj_get_width(s_warn_count),
-                         WARN_Y + (WARN_H - lv_obj_get_height(s_warn_count)) / 2 + 2);
-            lv_obj_clear_flag(s_warn_count, LV_OBJ_FLAG_HIDDEN);
-        } else {
-            lv_obj_add_flag(s_warn_count, LV_OBJ_FLAG_HIDDEN);
         }
         s_warn_n = n;
     }
