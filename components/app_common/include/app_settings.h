@@ -215,6 +215,10 @@ typedef struct {
      * 20 ppm the ambient clock flashes a red alert. Blank = left out. */
     char ha_co_entity[64];
     char ha_bom_prefix[48];
+    /* Optional: the forecast district(s) you are in, as the BOM names them in its warnings (e.g. "North East"; several
+     * separated by commas). A warning bulletin that cancels the warning for this district while it continues elsewhere
+     * is then not counted as active. Blank = any area in force counts. See ha_weather/ha_warn_calc.h. */
+    char ha_warn_area[64];
     /* The sensor graphed at the bottom of the weather details panel (24 h of
      * history, see ha_weather/ha_history.c). Blank = the temperature sensor
      * the clock is showing. */

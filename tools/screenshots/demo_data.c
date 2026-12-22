@@ -401,6 +401,38 @@ bool ha_weather_air_alert(char *out, size_t sz)       /* as ha_weather_details.c
     snprintf(out, sz, "%s", s_details.air.value);
     return true;
 }
+/* ---- BOM warnings (the warning icon on the weather clock and its screen): the real parser, fed invented bulletins ---- */
+static ha_warnings_t s_warnings;
+void demo_set_warnings(bool on, const char *my_area)
+{
+    memset(&s_warnings, 0, sizeof(s_warnings));
+    if (!on) {
+        return;
+    }
+    time_t now = time(NULL);
+    static char text[3600];
+    snprintf(text, sizeof(text),
+        "IDX21013\x1f" "heatwave_warning\x1f" "Heatwave Warning\x1f" "Eastern State\x1f" "%ld\x1f" "%ld\x1f" "cancelled\x1f" "CAN\x1f" "complete\x1f"
+        "Maximum temperatures in the high thirties to low forties on Thursday, easing on Friday as a cooler change moves in from the south west.\n"
+        "Heatwave conditions are no longer expected to reach the severe threshold in the Northern Plains and Central Valley, and the warning has been cancelled for those areas.\x1f"
+        "Severe heatwave warning for: Eastern Ranges, Coastal Plains and Southern Hills\n"
+        "Cancel heatwave warning for: Northern Plains, Central Valley and Western Downs\x1f"
+        "Severe heatwaves can be dangerous for many people, especially older people, babies and children, and people with medical conditions.\n"
+        "Seek a place to keep cool, such as your home, a library or a shopping centre.\n"
+        "Close windows and draw blinds early in the day to keep the heat out of your home.\x1f"
+        "The next heatwave warning will be issued by 3:00pm on Friday 16 October 2026\x1f"
+        "Valid for Thursday 15 October 2026 to Friday 16 October 2026\x1e"
+        "IDX29000\x1f" "sheep_graziers_warning\x1f" "Sheep Graziers Warning\x1f" "Northern Plains, Central Valley, Eastern Ranges and Coastal Plains forecast districts\x1f"
+        "%ld\x1f" "%ld\x1f" "alert\x1f" "STD\x1f" "complete\x1f"
+        "Sheep graziers are warned that cold temperatures, rain and showers and south westerly winds are expected on Friday. There is a risk of losses of lambs and sheep exposed to these conditions.\x1f"
+        "Northern Plains, Central Valley, Eastern Ranges and Coastal Plains forecast districts\x1f\x1f"
+        "11:00 pm Thursday\x1f\x1e",
+        (long)(now - 3 * 3600), (long)(now + 22 * 3600), (long)(now - 1 * 3600), (long)(now + 30 * 3600));
+    ha_warn_parse(text, my_area, &s_warnings);
+}
+int ha_warnings_active(bool *urgent) { return ha_warn_count_active(&s_warnings, time(NULL), urgent); }
+const ha_warnings_t *ha_warnings_acquire(void) { return &s_warnings; }
+void ha_warnings_release(void) {}
 void demo_set_co(const char *ppm) { snprintf(s_details.co.value, sizeof(s_details.co.value), "%s", ppm); }
 bool ha_weather_co_alert(char *out, size_t sz)        /* as ha_weather_details.c's */
 {

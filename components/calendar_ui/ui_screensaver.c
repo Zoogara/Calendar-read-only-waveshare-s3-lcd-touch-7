@@ -749,6 +749,9 @@ static void check_timer_cb(lv_timer_t *timer)
     if (ui_weather_is_open() && !ui_radar_is_open() && idle_ms >= HISTORY_IDLE_CLOSE_MS) {
         ui_weather_close();
     }
+    if (ui_warnings_is_open() && idle_ms >= HISTORY_IDLE_CLOSE_MS) {
+        ui_warnings_close();
+    }
     if (ui_detail_is_open() && idle_ms >= HISTORY_IDLE_CLOSE_MS) {
         ui_detail_close();
     }
@@ -758,7 +761,7 @@ static void check_timer_cb(lv_timer_t *timer)
     if (ui_feed_is_open() && idle_ms >= HISTORY_IDLE_CLOSE_MS) {
         ui_feed_close();
     }
-    bool overlay_open = ui_lock_keypad_is_open() || ui_history_is_open() || ui_weather_is_open() || ui_feed_is_open() || ui_radar_is_open() || ui_alarm_is_open();
+    bool overlay_open = ui_lock_keypad_is_open() || ui_history_is_open() || ui_weather_is_open() || ui_warnings_is_open() || ui_feed_is_open() || ui_radar_is_open() || ui_alarm_is_open();
 
     switch (s_state) {
     case DISPLAY_CALENDAR:
@@ -887,6 +890,7 @@ void calendar_ui_free_memory_for_update(void)
     ui_alarm_close();
     ui_radar_close();
     ui_weather_close();
+    ui_warnings_close();
     ui_link_close();
     ui_history_close();
     ui_feed_close();
@@ -900,7 +904,7 @@ void calendar_ui_free_memory_for_update(void)
 
 bool calendar_ui_panel_open(void)
 {
-    return ui_weather_is_open() || ui_history_is_open() || ui_feed_is_open() || ui_detail_is_open() || ui_radar_is_open() || ui_link_is_open() || ui_alarm_is_open();
+    return ui_weather_is_open() || ui_warnings_is_open() || ui_history_is_open() || ui_feed_is_open() || ui_detail_is_open() || ui_radar_is_open() || ui_link_is_open() || ui_alarm_is_open();
 }
 
 bool calendar_ui_wait_wake(uint32_t timeout_ms)

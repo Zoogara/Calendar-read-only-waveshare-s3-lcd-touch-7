@@ -76,6 +76,13 @@ Then the buttons:
   24-hour temperature graph, and today's and tomorrow's forecast. Along the bottom are
   today's fire danger rating and UV maximum, coloured when they call for care. When the BOM drops today's fire
   danger later in the day, tomorrow's is shown, marked "Tmrw".
+  When a Bureau of Meteorology warning is active, a **warning triangle** appears top right
+  (with a number if there is more than one); tap it to read each warning, the areas it covers
+  and the safety advice. A warning that has been cancelled, or has expired, does not count -
+  and if a bulletin cancels it for some districts only, the screen shows which. Set your
+  *forecast district* (e.g. `North East`) on the config page so a warning cancelled for
+  your district stops counting even where it continues elsewhere. This needs the BOM
+  integration's *Warning enrichment* option switched on.
   The clock, date and weather shift a few pixels every 10 minutes to
   protect the panel. The weather disappears if Home Assistant hasn't
   answered for 45 minutes.

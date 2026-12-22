@@ -11,5 +11,6 @@ time_t demo_local(int y, int mo, int d, int h, int mi);          /* local wall t
 void demo_fill_settings(app_settings_t *cfg);
 void demo_fill_events(void);                                      /* publishes into event_store */
 void demo_set_co(const char *ppm);                                 /* the carbon monoxide reading in ppm: "0", "35", ... */
-void demo_set_air(const char *rating);                             /* the indoor air quality rating: "good", "poor", ... */
+void demo_set_air(const char *rating);
+void demo_set_warnings(bool on, const char *my_area);                /* fictional BOM warnings (a heatwave bulletin that is partly cancelled, and a sheep graziers one); my_area = the config page district or NULL */                             /* the indoor air quality rating: "good", "poor", ... */
 void demo_build_data(int night);                                  /* weather, graphs, feeds, history */

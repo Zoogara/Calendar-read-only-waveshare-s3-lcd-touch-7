@@ -168,6 +168,11 @@ void ui_weather_open(void);
 void ui_weather_close(void);
 bool ui_weather_is_open(void);
 
+/* The BOM warnings screen (ui_warnings.c): opened by tapping the warning icon on the weather clock face. */
+void ui_warnings_open(void);
+void ui_warnings_close(void);
+bool ui_warnings_is_open(void);
+
 /* The event details card (ui_detail.c): touching an event in the Week, Day or Up next view opens it.
  * A view calls ui_detail_reset() as it starts redrawing, ui_detail_tag() for each event object it
  * makes (the event is copied; the object then bubbles its tap to a container that has

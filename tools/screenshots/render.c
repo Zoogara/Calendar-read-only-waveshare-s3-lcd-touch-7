@@ -330,6 +330,29 @@ int main(int argc, char **argv)
     snap("clock_co_alert");
     demo_set_co("0");
     ui_clock_update();
+    /* The BOM warning icon on the weather clock (top right) and its screen: the heatwave bulletin is in force for some
+     * districts and cancelled for others, plus a sheep graziers warning. Not copied to docs/. */
+    if (wx_face) {
+        demo_set_warnings(true, NULL);
+        ui_clock_update();
+        snap("clock_warning");
+        ui_warnings_open();
+        settle(300);
+        snap("warnings");
+        ui_warnings_close();
+        settle(300);
+        /* With the district set to one the heatwave bulletin cancels, that bulletin stops counting: one warning left. */
+        demo_set_warnings(true, "Northern Plains");
+        ui_clock_update();
+        snap("clock_warning_district");
+        ui_warnings_open();
+        settle(300);
+        snap("warnings_district");
+        ui_warnings_close();
+        settle(300);
+        demo_set_warnings(false, NULL);
+        ui_clock_update();
+    }
     demo_set_now(demo_local(2026, 10, 14, 22, 41));
     demo_build_data(1);
     ui_clock_update();

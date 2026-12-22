@@ -626,6 +626,28 @@ carbon monoxide), the bell and the news-feed icons work as on the classic clock.
 
 ![Clock and weather face](docs/clock_weather.png)
 
+**Weather warnings.** While a Bureau of Meteorology warning is active, a warning triangle appears top right on this
+face (red for a tropical cyclone or tsunami warning, amber otherwise, with the number beside it when there is more
+than one). Tapping it opens a screen with each warning: its title and when it runs out, the areas it is in force for, the
+BOM's summary, safety advice and next update. They come from the integration's `<prefix>warnings` sensor, with its
+*Warning enrichment* option on, read with one request every ~5 minutes (`components/ha_weather/ha_warnings.c`).
+
+*Cancelled warnings.* A bulletin can keep a warning going in some districts and cancel it in others, and its
+overall `phase: cancelled` / severity `CAN` describe the bulletin, not any one area (a real heatwave bulletin carried
+both while the warning was still in force for three districts). So the display reads the area statements in the
+bulletin's details, one per line: a line that says "cancel" is a cancellation, any other line is a district still in
+force. A bulletin counts, and lights the icon, only while at least one district is in force and until its own expiry
+time; a bulletin that only cancels, or has expired, does not. The screen says which districts are which, and lists
+cancelled bulletins last, dimmed. If a bulletin has no area details (enrichment off or failed) it is still shown, with a
+note that it may be cancelled - missing a warning is worse than showing a cancelled one. The optional **forecast district**
+setting (*Weather details* on the config page, e.g. `North East`, several separated by commas) goes one step further:
+a bulletin that cancels *your* district while it continues elsewhere stops counting. It is only ever used to switch a
+warning off when the text says so; a bulletin that never names your district stays active. The BOM's own wording applies:
+a warning listed for an area is not proof that your address is affected. The rules are in
+`components/ha_weather/ha_warn_calc.h` and tested in `tests/host/test_warn.c`.
+
+![Weather warnings screen](docs/weather_warnings.png)
+
 What it reads:
 
 - **Temperature sensor** (required - the weather stays off while it is blank;

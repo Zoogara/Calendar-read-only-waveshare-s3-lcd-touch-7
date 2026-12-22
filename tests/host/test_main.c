@@ -5,6 +5,7 @@ int t_checks, t_failed;
 void test_rss(void);
 void test_ics(void);
 void test_wind(void);
+void test_warn(void);
 void test_auth(void);
 void test_urldecode(void);
 void test_jwt(void);
@@ -22,6 +23,7 @@ int main(void)
     test_rss();
     test_ics();
     test_wind();
+    test_warn();
     test_auth();
     test_urldecode();
     test_jwt();

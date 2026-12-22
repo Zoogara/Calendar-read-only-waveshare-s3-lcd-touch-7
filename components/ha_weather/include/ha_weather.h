@@ -25,6 +25,7 @@
 #include <time.h>
 #include "esp_err.h"
 #include "app_settings.h"
+#include "ha_warn_calc.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -105,6 +106,22 @@ bool ha_weather_air_alert(char *out, size_t sz);
  * False for 20 ppm or less, no sensor, unknown/unavailable, or stale details. Same cheap, LVGL-safe use as above. */
 #define HA_CO_ALERT_PPM 20
 bool ha_weather_co_alert(char *out, size_t sz);
+
+/* ----- BOM weather warnings (the warning icon on the weather clock and its details screen) -----
+ * From the BOM integration's "<ha_bom_prefix>warnings" sensor (with its warning enrichment on): one POST to /api/template
+ * every ~5 minutes, done as part of ha_weather_refresh(). How cancelled warnings are told from active ones is
+ * explained in ha_warn_calc.h. See ha_warnings.c. */
+esp_err_t ha_warnings_refresh(const app_settings_t *cfg);
+
+/* How many warning bulletins are active right now (not cancelled, not past their expiry); *urgent (may be NULL) is set
+ * when one is a tropical cyclone or tsunami warning. 0 when there are none, none have been fetched, or the last
+ * success is over 3 hours old. Cheap; safe from the LVGL task (the ambient clock asks every second). */
+int ha_warnings_active(bool *urgent);
+
+/* The latest bulletins (active, cancelled and expired ones alike - see ha_warn_is_active()), or NULL if there are none
+ * or they are over 3 hours old. Holds a lock until ha_warnings_release() - keep it brief, always release. */
+const ha_warnings_t *ha_warnings_acquire(void);
+void ha_warnings_release(void);
 
 /* ----- Sensor history graph (bottom of the weather details panel) -----
  * The last 24 hours of up to two sensors, each resampled onto

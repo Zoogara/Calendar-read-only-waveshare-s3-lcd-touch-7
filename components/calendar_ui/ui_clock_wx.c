@@ -53,6 +53,12 @@
 #define PLOT_W        (GRAPH_W - PLOT_X)
 #define PLOT_H        80
 #define GRAPH_COLOR   0x8AB4F8
+#define WARN_W        56                /* the warning icon: a triangle, top right (the compass's top is at y 34) */
+#define WARN_H        50
+#define WARN_X        (800 - 24 - WARN_W)
+#define WARN_Y        10
+#define WARN_AMBER    0xF9AB00
+#define WARN_RED      0xFF3B30
 #define STICK_NEWEST_PCT 0             /* darken percentages: the oldest hour's line is the dimmest */
 #define STICK_OLDEST_PCT 60
 
@@ -62,6 +68,10 @@ static bool s_suspended;
 static int s_off_x, s_off_y;            /* the anti burn-in nudge, re-applied to a rebuilt face */
 static lv_obj_t *s_icon, *s_temp, *s_desc, *s_feels, *s_rain;
 static lv_obj_t *s_sun;                 /* fire danger and UV, bottom centre on the news feeds' line */
+static lv_obj_t *s_warn, *s_warn_count; /* the weather warning icon, top right, and how many when more than one */
+static int s_warn_n = -1;               /* what it shows: -1 = not set yet, 0 = hidden */
+static bool s_warn_urgent;
+static uint8_t s_warn_pct;
 static lv_obj_t *s_compass;
 static lv_obj_t *s_ring_dir, *s_ring_speed, *s_ring_unit, *s_card[4];
 static lv_obj_t *s_gust;
@@ -164,6 +174,43 @@ static void details_pressed_cb(lv_event_t *e)
 {
     (void)e;
     ui_weather_open();
+}
+
+/* Tap the warning icon for the warnings screen (ui_warnings.c) - on PRESSED, like the weather. */
+static void warn_pressed_cb(lv_event_t *e)
+{
+    (void)e;
+    ui_warnings_open();
+}
+
+/* A filled triangle with an exclamation mark: amber, or red for the most urgent kinds, darkened with the clock. */
+static void warn_draw_cb(lv_event_t *e)
+{
+    lv_draw_ctx_t *ctx = lv_event_get_draw_ctx(e);
+    lv_area_t a;
+    lv_obj_get_coords(s_warn, &a);
+    lv_point_t tri[3] = {
+        { (lv_coord_t)((a.x1 + a.x2) / 2), (lv_coord_t)(a.y1 + 2) },
+        { (lv_coord_t)(a.x1 + 2), (lv_coord_t)(a.y2 - 2) },
+        { (lv_coord_t)(a.x2 - 2), (lv_coord_t)(a.y2 - 2) },
+    };
+    lv_draw_rect_dsc_t d;
+    lv_draw_rect_dsc_init(&d);
+    d.bg_color = lv_color_hex(ui_darken(s_warn_urgent ? WARN_RED : WARN_AMBER, s_warn_pct));
+    d.bg_opa = LV_OPA_COVER;
+    d.border_width = 0;
+    lv_draw_polygon(ctx, &d, tri, 3);
+    /* The "!": a bar and a dot, in the clock's background colour. */
+    int cx = (a.x1 + a.x2) / 2;
+    lv_draw_rect_dsc_t m;
+    lv_draw_rect_dsc_init(&m);
+    m.bg_color = lv_color_hex(0x000000);
+    m.bg_opa = LV_OPA_COVER;
+    m.radius = 2;
+    lv_area_t bar = { cx - 3, a.y1 + 18, cx + 3, a.y2 - 16 };
+    lv_draw_rect(ctx, &m, &bar);
+    lv_area_t dot = { cx - 3, a.y2 - 11, cx + 3, a.y2 - 6 };
+    lv_draw_rect(ctx, &m, &dot);
 }
 
 static void set_text(lv_obj_t *l, const char *t)
@@ -296,6 +343,20 @@ lv_obj_t *ui_clock_wx_create(lv_obj_t *parent)
     s_sun = mk_label(s_wx, &gcal_font_14);
     lv_label_set_recolor(s_sun, true);
     lv_obj_align(s_sun, LV_ALIGN_BOTTOM_MID, 0, -18);
+
+    /* The weather warning icon: shown only while a BOM warning is active (ui_clock_wx_update()). */
+    s_warn = lv_obj_create(s_wx);
+    lv_obj_remove_style_all(s_warn);
+    lv_obj_set_size(s_warn, WARN_W, WARN_H);
+    lv_obj_set_pos(s_warn, WARN_X, WARN_Y);
+    lv_obj_clear_flag(s_warn, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(s_warn, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_ext_click_area(s_warn, 24);
+    lv_obj_add_event_cb(s_warn, warn_draw_cb, LV_EVENT_DRAW_MAIN_END, NULL);
+    lv_obj_add_event_cb(s_warn, warn_pressed_cb, LV_EVENT_PRESSED, NULL);
+    s_warn_count = mk_label(s_wx, &gcal_font_20);
+    lv_obj_add_flag(s_warn_count, LV_OBJ_FLAG_HIDDEN);
+    s_warn_n = -1;
     return s_wx;
 }
 
@@ -307,6 +368,9 @@ void ui_clock_wx_destroy(void)
     s_suspended = false;
     s_compass = NULL;
     s_sun = NULL;
+    s_warn = NULL;
+    s_warn_count = NULL;
+    s_warn_n = -1;
     s_graph = NULL;
     s_chart = NULL;
     s_ser = NULL;
@@ -480,6 +544,37 @@ static void update_graph(uint8_t pct)
     lv_obj_clear_flag(s_graph, LV_OBJ_FLAG_HIDDEN);
 }
 
+/* The warning icon: hidden with no active BOM warning; its colour follows urgency and the day/night level, and a count
+ * stands beside it when more than one bulletin is active. Only touched when something changed. */
+static void update_warning(uint8_t pct)
+{
+    bool urgent = false;
+    int n = ha_warnings_active(&urgent);
+    if (n != s_warn_n || urgent != s_warn_urgent || pct != s_warn_pct) {
+        s_warn_urgent = urgent;
+        s_warn_pct = pct;
+        if (n > 0) {
+            lv_obj_clear_flag(s_warn, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_invalidate(s_warn);
+        } else {
+            lv_obj_add_flag(s_warn, LV_OBJ_FLAG_HIDDEN);
+        }
+        if (n > 1) {
+            char b[16];
+            snprintf(b, sizeof(b), "%d", n);
+            set_text(s_warn_count, b);
+            lv_obj_set_style_text_color(s_warn_count, ui_color(ui_darken(urgent ? WARN_RED : WARN_AMBER, pct)), 0);
+            lv_obj_update_layout(s_warn_count);
+            lv_obj_align(s_warn_count, LV_ALIGN_TOP_LEFT, WARN_X - 10 - lv_obj_get_width(s_warn_count),
+                         WARN_Y + (WARN_H - lv_obj_get_height(s_warn_count)) / 2 + 6);
+            lv_obj_clear_flag(s_warn_count, LV_OBJ_FLAG_HIDDEN);
+        } else {
+            lv_obj_add_flag(s_warn_count, LV_OBJ_FLAG_HIDDEN);
+        }
+        s_warn_n = n;
+    }
+}
+
 void ui_clock_wx_update(uint8_t pct)
 {
     if (s_wx == NULL) {
@@ -601,6 +696,7 @@ void ui_clock_wx_update(uint8_t pct)
     lv_obj_align(s_gust, LV_ALIGN_TOP_LEFT, COMPASS_CX - lv_obj_get_width(s_gust) / 2, COMPASS_CY + RING_R + 34);
 
     update_graph(pct);
+    update_warning(pct);
 
     memcpy(&s_stick, &next, sizeof(s_stick));
     if (memcmp(&s_stick, &s_drawn, sizeof(s_stick)) != 0) {
