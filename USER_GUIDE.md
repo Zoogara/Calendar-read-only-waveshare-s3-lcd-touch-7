@@ -261,6 +261,11 @@ device read your calendars (see the README's *Google Cloud setup*).
 - **on** - shown when the device starts (the legend chips toggle it after).
 - **daily** - fetch only once a day, for calendars that rarely change.
 
+If an ICS address stops returning a calendar (an expired link), the display keeps that calendar's old events and
+shows the sync-failed warning instead of an empty calendar. To read your **Facebook events**, use *Add to Calendar*
+on facebook.com/events, copy the personal calendar link (keep it private - it contains a key), add it as an
+**ICS URL** row and tick **daily**: Facebook can block a link that is fetched every few minutes.
+
 **Home Assistant weather** - **URL** (`http://` and the port, e.g.
 `http://192.168.0.10:8123`; blank turns the weather off), **long-lived
 access token** (from your Home Assistant profile → Security; blank keeps

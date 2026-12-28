@@ -303,6 +303,18 @@ In the setup portal form:
   events are carried forward untouched on the cycles in between, and a
   failed daily fetch still retries on the next regular cycle (the
   once-a-day quiet only starts after it has actually succeeded that day).
+- **ICS feeds that stop working**: if an ICS address answers with something that is not a calendar (an
+  expired or revoked link usually gets an HTML page, with HTTP 200), that counts as a failed fetch: the
+  calendar keeps its old events, the sync-failed warning shows, and - when only dead feed links failed - the next
+  try waits the normal interval instead of the 20-second retry (which would re-ask the same dead link and any
+  server that rate-limits). The log says "reply is not an iCalendar feed".
+- **Facebook events** can be read as an ICS feed: on facebook.com/events use **Add to Calendar** and copy the
+  address of the personal calendar link (it contains a secret key - treat it like a password), then add a row of
+  type **ICS URL**. Tick **daily**: Facebook's own file asks for a refresh every 12 hours, and a link polled every
+  few minutes has been seen to stop working for a day or more. Facebook's server only completes a TLS 1.2
+  handshake with this display, so ICS feed connections are capped at TLS 1.2 (only while a feed is being fetched;
+  Google and the news feeds keep TLS 1.3 - see `calendar_crt_bundle_attach()` in
+  `components/gcal/gcal_client.c`).
 - **Timezone**: a POSIX TZ string. Defaults to
   `AEST-10AEDT,M10.1.0,M4.1.0/3` (Australia/Melbourne). Search "POSIX TZ
   string <your city>" if you need a different one.
@@ -750,6 +762,14 @@ Things to know:
   the calendar sync has finished, never during it. An hour-long run (13
   calendar syncs, 12 weather fetches, no failures) showed free internal RAM
   flat throughout - no leak.
+- **Internal RAM tuning (`with-HA-weather`):** AES runs in software
+  (`CONFIG_MBEDTLS_HARDWARE_AES=n`): the hardware unit wants a DMA-capable block of internal RAM for every TLS
+  connection, and once that is fragmented (largest block 3-9 KB) Google calendar fetches failed with "esp-aes: Failed
+  to allocate memory". The static Wi-Fi receive and transmit buffers are 10 each instead of 16
+  (`CONFIG_ESP_WIFI_STATIC_RX_BUFFER_NUM` / `_TX_BUFFER_NUM`, about 1.6 KB each): free internal RAM at the start of a
+  calendar sync went from about 22 KB to 42 KB and the largest block from 12 KB to 26 KB. The radar page refuses to
+  open (log: "not enough free memory just now") if less than 16 KB internal or 1.8 MB of one PSRAM block is free; the
+  latter is briefly not the case while the 7-day history fetches run (up to 640 KB each).
 
 The icons are from Erik Flowers' [Weather Icons](https://github.com/erikflowers/weather-icons)
 (font licensed under the SIL OFL 1.1), converted with `lv_font_conv` to
@@ -758,6 +778,9 @@ condition-to-icon table is `s_weather_glyphs[]` in
 `components/calendar_ui/ui_clock.c`; adding an icon means adding its
 codepoint there and to the font's `-r` list (the regenerate command is in
 the font file's header).
+
+The total fire ban icon is [Material Design Icons'](https://pictogrammers.com/library/mdi/) "fire-off" (U+F1722,
+Pictogrammers, Apache-2.0), converted the same way to `components/calendar_ui/gcal_font_icon_fireban.c`.
 
 ### Sensor history graphs (end of the details panel)
 
