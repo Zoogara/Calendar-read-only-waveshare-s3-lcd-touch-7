@@ -127,6 +127,27 @@ static bool build_template(const app_settings_t *cfg, char *t)
             "\"a\":{{ ((as_datetime(states(p~'uv_end_time_0'), now()) - now()).total_seconds() >= 0)|tojson }}}",
             cfg->ha_bom_prefix);
     }
+    if (ok && cfg->ha_fireban_prefix[0] != '\0') {
+        /* The Victoria Fire Danger integration's sensors for today, tomorrow and the two days after: total fire ban
+         * ("Yes" / "No") from <prefix>today..., and the rating from the same district's <stem>rating_today... - the
+         * stem is the ban prefix without its "total_fire_ban_" ending. */
+        static const char days[] = "['today','tomorrow','day_3','day_4']";
+        static const char ending[] = "total_fire_ban_";
+        size_t pl = strlen(cfg->ha_fireban_prefix);
+        bool has_stem = pl > sizeof(ending) - 1 &&
+                        strcmp(cfg->ha_fireban_prefix + pl - (sizeof(ending) - 1), ending) == 0;
+        ok = append(t, &len,
+            ",\"ban\":{%% set b = '%s' %%}{\"b\":[{%% for s in %s %%}{{ states(b~s)|tojson }}"
+            "{{ ',' if not loop.last else '' }}{%% endfor %%}],\"r\":[",
+            cfg->ha_fireban_prefix, days);
+        if (ok && has_stem) {
+            ok = append(t, &len,
+                "{%% set r = '%.*srating_' %%}{%% for s in %s %%}{{ states(r~s)|tojson }}"
+                "{{ ',' if not loop.last else '' }}{%% endfor %%}",
+                (int)(pl - (sizeof(ending) - 1)), cfg->ha_fireban_prefix, days);
+        }
+        ok = ok && append(t, &len, "]}");
+    }
     return ok && append(t, &len, "}");
 }
 
@@ -274,6 +295,21 @@ static esp_err_t fetch(const app_settings_t *cfg, ha_weather_details_t *out)
     copy_str(out->uv_max, sizeof(out->uv_max), cJSON_GetObjectItemCaseSensitive(sun, "u"));
     copy_str(out->uv_cat, sizeof(out->uv_cat), cJSON_GetObjectItemCaseSensitive(sun, "c"));
     out->uv_current = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(sun, "a"));
+
+    /* A total fire ban applies to the day the fire danger rating shown is for (tomorrow's if today's was blank). */
+    cJSON *ban = cJSON_GetObjectItemCaseSensitive(root, "ban");
+    cJSON *bans = cJSON_GetObjectItemCaseSensitive(ban, "b");
+    cJSON *rates = cJSON_GetObjectItemCaseSensitive(ban, "r");
+    for (int i = 0; i < 4; i++) {
+        char yn[8];
+        copy_str(yn, sizeof(yn), cJSON_GetArrayItem(bans, i));
+        out->fire_ban_day[i] = strcasecmp(yn, "yes") == 0;
+        copy_str(out->fire_rating[i], sizeof(out->fire_rating[i]), cJSON_GetArrayItem(rates, i));
+        if (yn[0] != '\0' || out->fire_rating[i][0] != '\0') {
+            out->fire_outlook = true;
+        }
+    }
+    out->fire_ban = out->fire_ban_day[out->fire_tomorrow ? 1 : 0];
 
     cJSON *days = cJSON_GetObjectItemCaseSensitive(root, "days");
     for (int i = 0; i < HA_FORECAST_DAYS; i++) {

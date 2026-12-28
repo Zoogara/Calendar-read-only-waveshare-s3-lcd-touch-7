@@ -75,7 +75,9 @@ Then the buttons:
   with the current weather, a wind compass showing the last 24 hours of wind, a
   24-hour temperature graph, and today's and tomorrow's forecast. Along the bottom are
   today's fire danger rating and UV maximum, coloured when they call for care. When the BOM drops today's fire
-  danger later in the day, tomorrow's is shown, marked "Tmrw".
+  danger later in the day, tomorrow's is shown, marked "Tmrw". If you set the **total fire ban sensor prefix**
+  (Victoria Fire Danger, e.g. `sensor.north_east_total_fire_ban_`), a small red fire-off icon appears beside the fire
+  rating while a total fire ban is declared for that day.
   When a Bureau of Meteorology warning is active, a **warning triangle** appears top right;
   tap it to read each warning, the areas it covers
   and the safety advice. A warning that has been cancelled, or has expired, does not count -
@@ -102,6 +104,11 @@ Then the buttons:
     time, an icon, the temperature, the chance of rain and, when some is
     forecast, the amount. The current hour is highlighted and a line marks
     midnight.
+  - **Fire danger** (only with the total fire ban sensor prefix set, under Home
+    Assistant) - the Victoria Fire Danger integration's four-day outlook:
+    today, tomorrow and the two days after, each with its rating (coloured when
+    it calls for care) and, on a day with a total fire ban, a red fire-off icon
+    and "Total fire ban".
   - **Last 24 hours** - the temperature as a line (blue is your sensor,
     orange the BOM's), with the low and high and when they happened (a time
     from before midnight is marked "(yesterday)").
@@ -268,7 +275,7 @@ sensor** whose condition picks the icon.
 **wind direction in degrees** (for the arrows on the wind graph - blank means
 no arrows), **rainfall** and **air pressure**, the three **indoor air** sensors (carbon dioxide, PM2.5 and the overall rating,
 e.g. from an IKEA ALPSTUGA - all optional) and a **carbon monoxide** sensor (ppm; above 20 ppm the clock flashes a red alert), and the **BOM forecast entity
-prefix** (e.g. `sensor.myplace_`) the 7-day forecast is read from - the
+prefix** (e.g. `sensor.myplace_`) the 7-day forecast is read from, and optionally the **total fire ban sensor prefix** - the
 page lists the forecast sensors that prefix stands for, just below it, as you
 type. Leave one blank to leave that line out of the panel.
 

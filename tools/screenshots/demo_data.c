@@ -248,6 +248,16 @@ void demo_build_data(int night)
     rd(&s_details.rain, "0.0", "mm");
     rd(&s_details.pressure, "1018.2", "hPa");
     snprintf(s_details.fire, sizeof(s_details.fire), "High");
+    s_details.fire_ban = true;   /* a (fictional) total fire ban, so the screenshot shows its icon */
+    {
+        static const char *const ratings[4] = { "HIGH", "MODERATE", "MODERATE", "EXTREME" };
+        for (int i = 0; i < 4; i++) {
+            snprintf(s_details.fire_rating[i], sizeof(s_details.fire_rating[i]), "%s", ratings[i]);
+        }
+        s_details.fire_ban_day[0] = true;
+        s_details.fire_ban_day[3] = true;
+        s_details.fire_outlook = true;
+    }
     snprintf(s_details.uv_max, sizeof(s_details.uv_max), "8");
     snprintf(s_details.uv_cat, sizeof(s_details.uv_cat), "Very High");
     s_details.uv_current = !night;

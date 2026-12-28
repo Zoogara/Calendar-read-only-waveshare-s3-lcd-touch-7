@@ -22,6 +22,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include <strings.h>
+#include <ctype.h>
 #include <math.h>
 #include "ha_wind_calc.h"
 #include <time.h>
@@ -756,6 +757,84 @@ static void add_hourly_strip(lv_obj_t *list)
     lv_obj_add_event_cb(strip, hourly_draw_cb, LV_EVENT_DRAW_MAIN, NULL);
 }
 
+/* ---- Fire danger and total fire bans: the Victoria Fire Danger integration's four-day outlook ---- */
+
+/* Colours as the clock's fire line uses them: yellow, orange, red; the safe ratings in the ordinary text colour. */
+static uint32_t fire_rating_color(const char *r)
+{
+    return strcasecmp(r, "high") == 0 ? 0xFEDD3A : strcasecmp(r, "extreme") == 0 ? 0xF78100 :
+           (strcasecmp(r, "catastrophic") == 0 || strcasecmp(r, "code red") == 0) ? 0xFF3B30 : TEXT_COLOR;
+}
+
+/* "CODE RED" -> "Code Red", "HIGH" -> "High". */
+static void title_case(char *dst, size_t sz, const char *src)
+{
+    size_t o = 0;
+    bool start = true;
+    for (; *src != '\0' && o + 1 < sz; src++) {
+        dst[o++] = (char)(start ? toupper((unsigned char)*src) : tolower((unsigned char)*src));
+        start = *src == ' ';
+    }
+    dst[o] = '\0';
+}
+
+#define FIRE_BAN_COLOR 0xFF3B30
+#define FIRE_COLS      4
+
+static void add_fire_outlook(lv_obj_t *list)
+{
+    char rating[FIRE_COLS][16];
+    bool ban[FIRE_COLS];
+    bool any = false;
+    const ha_weather_details_t *d = ha_weather_details_acquire();
+    if (d != NULL && d->fire_outlook) {
+        any = true;
+        for (int i = 0; i < FIRE_COLS; i++) {
+            title_case(rating[i], sizeof(rating[i]), d->fire_rating[i]);
+            ban[i] = d->fire_ban_day[i];
+        }
+    }
+    ha_weather_details_release();
+    if (!any) {
+        return;
+    }
+
+    lv_obj_t *gap = add_container(list, LV_FLEX_FLOW_ROW);
+    lv_obj_set_height(gap, SECTION_GAP);
+    lv_obj_t *heading = add_label(list, &gcal_font_20, HEAD_COLOR, "Fire danger");
+    lv_obj_set_width(heading, LV_PCT(100));
+
+    lv_obj_t *row = add_container(list, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);   /* columns top-aligned */
+    time_t now = time(NULL);
+    for (int i = 0; i < FIRE_COLS; i++) {
+        char day[16];
+        if (i < 2) {
+            snprintf(day, sizeof(day), "%s", i == 0 ? "Today" : "Tomorrow");
+        } else {
+            time_t t = now + (time_t)i * 86400;
+            struct tm lt;
+            localtime_r(&t, &lt);
+            strftime(day, sizeof(day), "%A", &lt);
+        }
+        char text[128];
+        snprintf(text, sizeof(text), "#%06x %s#\n#%06x %s#", DIM_COLOR, day,
+                 rating[i][0] ? (unsigned)fire_rating_color(rating[i]) : (unsigned)DIM_COLOR,
+                 rating[i][0] ? rating[i] : "-");
+        lv_obj_t *col = add_container(row, LV_FLEX_FLOW_COLUMN);
+        lv_obj_set_flex_align(col, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);   /* left-aligned */
+        lv_obj_set_width(col, (LV_HOR_RES - 64 - 14 * (FIRE_COLS - 1)) / FIRE_COLS);
+        lv_obj_t *l = add_label(col, &gcal_font_20, TEXT_COLOR, text);
+        lv_label_set_recolor(l, true);
+        if (ban[i]) {
+            lv_obj_t *b = add_container(col, LV_FLEX_FLOW_ROW);
+            lv_obj_set_style_pad_column(b, 6, 0);
+            add_label(b, &gcal_font_icon_fireban, FIRE_BAN_COLOR, "\xF3\xB1\x9C\xA2");
+            add_label(b, &gcal_font_14, FIRE_BAN_COLOR, "Total fire ban");
+        }
+    }
+}
+
 /* ---- Wind: 24-hour speed and gust lines with an arrow for each hour ---- */
 #define WIND_CHART_H   220            /* plot height - the same as BAR_H */
 
@@ -1105,6 +1184,7 @@ void ui_weather_open(void)
     }
     ha_weather_details_release();
     add_hourly_strip(list);
+    add_fire_outlook(list);
     add_history_graph(list);
     add_wind_section(list);
     add_week_graphs(list);

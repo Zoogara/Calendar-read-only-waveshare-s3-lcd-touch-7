@@ -68,6 +68,9 @@ static bool s_suspended;
 static int s_off_x, s_off_y;            /* the anti burn-in nudge, re-applied to a rebuilt face */
 static lv_obj_t *s_icon, *s_temp, *s_desc, *s_feels, *s_rain;
 static lv_obj_t *s_sun;                 /* fire danger and UV, bottom centre on the news feeds' line */
+static lv_obj_t *s_ban;                 /* the total fire ban icon, just left of the fire danger rating */
+static bool s_ban_wanted;               /* a ban is declared (it is only drawn while the fire / UV line is shown) */
+static char s_ban_anchor[128];          /* the line it was last placed against */
 static lv_obj_t *s_warn;                /* the weather warning icon, top right */
 static int s_warn_n = -1;               /* what it shows: -1 = not set yet, 0 = hidden */
 static bool s_warn_urgent;
@@ -343,6 +346,11 @@ lv_obj_t *ui_clock_wx_create(lv_obj_t *parent)
     s_sun = mk_label(s_wx, &gcal_font_14);
     lv_label_set_recolor(s_sun, true);
     lv_obj_align(s_sun, LV_ALIGN_BOTTOM_MID, 0, -18);
+    s_ban = mk_label(s_wx, &gcal_font_icon_fireban);
+    lv_label_set_text(s_ban, "\xF3\xB1\x9C\xA2");
+    lv_obj_add_flag(s_ban, LV_OBJ_FLAG_HIDDEN);
+    s_ban_wanted = false;
+    s_ban_anchor[0] = '\0';
 
     /* The weather warning icon: shown only while a BOM warning is active (ui_clock_wx_update()). */
     s_warn = lv_obj_create(s_wx);
@@ -366,6 +374,8 @@ void ui_clock_wx_destroy(void)
     s_suspended = false;
     s_compass = NULL;
     s_sun = NULL;
+    s_ban = NULL;
+    s_ban_wanted = false;
     s_warn = NULL;
     s_warn_n = -1;
     s_graph = NULL;
@@ -398,6 +408,24 @@ void ui_clock_wx_resume(void)
     }
 }
 
+/* Shows the fire ban icon beside the fire / UV line while a ban is declared and that line is up. */
+static void ban_apply(const char *sun)
+{
+    if (s_ban == NULL) {
+        return;
+    }
+    if (!s_ban_wanted || lv_obj_has_flag(s_sun, LV_OBJ_FLAG_HIDDEN) || sun[0] == '\0') {
+        lv_obj_add_flag(s_ban, LV_OBJ_FLAG_HIDDEN);
+        return;
+    }
+    if (strcmp(s_ban_anchor, sun) != 0 || lv_obj_has_flag(s_ban, LV_OBJ_FLAG_HIDDEN)) {
+        snprintf(s_ban_anchor, sizeof(s_ban_anchor), "%s", sun);
+        lv_obj_update_layout(s_sun);
+        lv_obj_align_to(s_ban, s_sun, LV_ALIGN_OUT_LEFT_MID, -6, 0);
+    }
+    lv_obj_clear_flag(s_ban, LV_OBJ_FLAG_HIDDEN);
+}
+
 void ui_clock_wx_show_sun(bool show)
 {
     if (s_sun == NULL) {
@@ -408,6 +436,7 @@ void ui_clock_wx_show_sun(bool show)
     } else {
         lv_obj_add_flag(s_sun, LV_OBJ_FLAG_HIDDEN);
     }
+    ban_apply(lv_label_get_text(s_sun));
 }
 
 void ui_clock_wx_set_offset(int dx, int dy)
@@ -608,9 +637,11 @@ void ui_clock_wx_update(uint8_t pct)
     char fc[2][160] = { "", "" };
     const char *fc_icon[2] = { "", "" };
     char sun[128] = "";
+    bool ban = false;
     const ha_weather_details_t *d = ha_weather_details_acquire();
     if (d != NULL) {
         sun_line(d, pct, sun, sizeof(sun));
+        ban = d->fire_ban;
         if (d->feels.value[0]) {
             snprintf(feels, sizeof(feels), "Feels like %s%s", d->feels.value, d->feels.unit);
         }
@@ -640,6 +671,9 @@ void ui_clock_wx_update(uint8_t pct)
     set_text(s_feels, feels);
     set_text(s_rain, rain);
     set_text(s_sun, sun);
+    s_ban_wanted = ban;
+    lv_obj_set_style_text_color(s_ban, ui_color(ui_darken(WARN_RED, pct)), 0);
+    ban_apply(sun);
     set_text(s_ring_speed, speed);
     set_text(s_ring_unit, unit);
     for (int i = 0; i < 2; i++) {

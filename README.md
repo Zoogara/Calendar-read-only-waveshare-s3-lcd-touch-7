@@ -114,6 +114,7 @@ The weather panel (tap the weather on the clock, or the small grey weather icon 
 | ![Weather details](docs/weather_details.png) **Now, today, tomorrow, the week** | ![Hourly forecast](docs/weather_hourly.png) **Hourly strip** (swipe sideways) |
 | ![24-hour temperature graph](docs/weather_24h.png) **24-hour graph** | ![Wind graph](docs/weather_wind.png) **Wind with hourly arrows** |
 | ![14-day highs and lows](docs/weather_14day.png) **14-day highs and lows** | ![14-day rainfall](docs/weather_rain.png) **14-day rainfall** |
+| ![Fire danger outlook](docs/weather_fire.png) **Four-day fire danger and total fire bans** (optional) | |
 
 The satellite-dish icon on the weather panel's heading line opens the **radar and satellite** page (`with-HA-weather` branch): the last hour of rain radar playing as a loop beside the latest satellite image.
 
@@ -616,7 +617,10 @@ Bottom centre, on the news feeds' line, are today's fire danger rating and UV ma
 while today's is blank; `fire_danger_1`)
 (`<prefix>fire_danger_0`, `uv_max_index_0`, `uv_category_0`, `uv_end_time_0`): in the feeds' dim colour when safe
 (fire "Moderate" or "No Rating", UV "Low", or after the sun protection period), otherwise yellow, orange, red or violet
-by level. An indoor air quality alert takes its place.
+by level. With the **total fire ban sensor prefix** set (`ha_fireban_prefix`, the Victoria Fire Danger integration's
+`sensor.<district>_total_fire_ban_` - the `today` and `tomorrow` sensors are read), a small red fire-off icon (Material
+Design Icons, U+F1722) shows just left of the fire rating while a total fire ban ("Yes") is declared for the day that
+rating is for. An indoor air quality alert takes its place.
 It reads only what the weather panel already fetches (current reading, details, 24-hour wind history), so it adds no
 requests to Home Assistant, and tapping the weather or compass opens the same details panel. The face can also be
 switched from the display itself: the **Weather clock** / **Classic clock** button in the gear menu applies at once with no restart (the clock

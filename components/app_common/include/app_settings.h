@@ -215,6 +215,10 @@ typedef struct {
      * 20 ppm the ambient clock flashes a red alert. Blank = left out. */
     char ha_co_entity[64];
     char ha_bom_prefix[48];
+    /* Optional: the Victoria Fire Danger integration's total fire ban sensors, as the entity id up to the "today" /
+     * "tomorrow" ending (e.g. sensor.north_east_total_fire_ban_). A small fire-off icon then shows beside the fire
+     * danger rating on the weather clock while a total fire ban ("Yes") is declared for the day that rating is for. */
+    char ha_fireban_prefix[48];
     /* Optional: the forecast district(s) you are in, as the BOM names them in its warnings (e.g. "North East"; several
      * separated by commas). A warning bulletin that cancels the warning for this district while it continues elsewhere
      * is then not counted as active. Blank = any area in force counts. See ha_weather/ha_warn_calc.h. */

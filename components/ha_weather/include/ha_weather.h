@@ -89,6 +89,13 @@ typedef struct {
     char fire[20], uv_max[8], uv_cat[16];
     bool uv_current;
     bool fire_tomorrow;      /* `fire` is tomorrow's rating: today's was blank */
+    bool fire_ban;           /* a total fire ban is declared for the day `fire` is for (ha_fireban_prefix sensors) */
+    /* The Victoria Fire Danger integration's four-day outlook (today, tomorrow, then the two after): the rating
+     * ("HIGH", "CODE RED", ...; empty if unknown) and whether a total fire ban is declared. fire_outlook is true when
+     * any of it is known. */
+    char fire_rating[4][16];
+    bool fire_ban_day[4];
+    bool fire_outlook;
 } ha_weather_details_t;
 
 /* The latest details, or NULL if there are none or they're over ~45 minutes

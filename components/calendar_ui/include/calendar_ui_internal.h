@@ -59,6 +59,10 @@ extern const lv_font_t gcal_font_icon_clock;
  * standalone font rather than reusing gcal_font_20's LV_SYMBOL_* set. */
 extern const lv_font_t gcal_font_icon_bell;
 
+/* One glyph only - Material Design Icons' "fire-off" (U+F1722), for the weather clock's total fire ban marker. See
+ * gcal_font_icon_fireban.c's header comment. */
+extern const lv_font_t gcal_font_icon_fireban;
+
 /* One glyph only - FontAwesome 5 Solid's "satellite-dish" (U+F7C0, "\xEF\x9F\x80"), the weather page's button for
  * the radar and satellite page. See gcal_font_icon_radar.c. */
 extern const lv_font_t gcal_font_icon_radar;

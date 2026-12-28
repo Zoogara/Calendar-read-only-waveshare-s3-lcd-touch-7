@@ -445,6 +445,7 @@ static esp_err_t root_get_handler(httpd_req_t *req)
         { "ha_aq_entity", "Indoor air quality rating sensor (e.g. good) - poor or worse flashes an alert on the clock", offsetof(app_settings_t, ha_aq_entity) },
         { "ha_co_entity", "Carbon monoxide sensor (ppm) - above 20 ppm flashes a red alert on the clock", offsetof(app_settings_t, ha_co_entity) },
         { "ha_bom_prefix", "BOM forecast entity prefix (e.g. sensor.myplace_)", offsetof(app_settings_t, ha_bom_prefix) },
+        { "ha_fireban_prefix", "Total fire ban sensor prefix (Victoria Fire Danger; e.g. sensor.north_east_total_fire_ban_) - shows a fire-off icon beside the fire danger on the clock", offsetof(app_settings_t, ha_fireban_prefix) },
         { "ha_warn_area", "Weather warnings: your forecast district, as the BOM names it in a warning (e.g. North East; several separated by commas). A warning that cancels it for this district stops counting - blank = any area in force counts", offsetof(app_settings_t, ha_warn_area) },
         { "ha_graph_entity", "Graph line 1, last 24 hours - end of the details panel (blank = the temperature sensor)", offsetof(app_settings_t, ha_graph_entity) },
         { "ha_graph2_entity", "Graph line 2 (blank = the BOM temperature, <prefix>temp)", offsetof(app_settings_t, ha_graph2_entity) },
@@ -782,6 +783,7 @@ static esp_err_t save_post_handler(httpd_req_t *req)
     form_get(body, "ha_aq_entity", s_cfg->ha_aq_entity, sizeof(s_cfg->ha_aq_entity));
     form_get(body, "ha_co_entity", s_cfg->ha_co_entity, sizeof(s_cfg->ha_co_entity));
     form_get(body, "ha_bom_prefix", s_cfg->ha_bom_prefix, sizeof(s_cfg->ha_bom_prefix));
+    form_get(body, "ha_fireban_prefix", s_cfg->ha_fireban_prefix, sizeof(s_cfg->ha_fireban_prefix));
     form_get(body, "ha_warn_area", s_cfg->ha_warn_area, sizeof(s_cfg->ha_warn_area));
     form_get(body, "ha_graph_entity", s_cfg->ha_graph_entity, sizeof(s_cfg->ha_graph_entity));
     form_get(body, "ha_wdeg_entity", s_cfg->ha_wdeg_entity, sizeof(s_cfg->ha_wdeg_entity));
