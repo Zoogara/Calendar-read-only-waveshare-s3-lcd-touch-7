@@ -74,6 +74,8 @@ static const char *TAG = "ui_radar";
 #define HOLD_STEPS       2                 /* the newest frame stays up for this many extra steps */
 #define IDLE_LINGER_S    120               /* data kept this long after the page is closed */
 #define MIN_INTERNAL_FREE 16000
+#define WAIT_MEM_STEP_MS  500              /* when the memory check fails the open is retried this often ... */
+#define WAIT_MEM_MAX_MS   20000            /* ... for up to this long (the 7-day history fetches hold hundreds of KB briefly) */
 #define MIN_PSRAM_LARGEST (1800 * 1024)    /* the resident block (~1.2 MB) is allocated first, and a PNG decode then needs two ~0.6 MB blocks */
 #define HTTP_TIMEOUT_MS  15000             /* HA has been seen to stall for 18-26 s just as a new frame lands */
 #define SENSOR_BUF       16384
@@ -923,8 +925,48 @@ static void show_note(const char *text)
     s_note_timer = lv_timer_create(note_gone_cb, 3000, NULL);
 }
 
+/* Memory the radar needs to open: internal RAM for its objects and one big PSRAM block for the frames. */
+static bool radar_memory_ok(void)
+{
+    return heap_caps_get_free_size(MALLOC_CAP_INTERNAL) >= MIN_INTERNAL_FREE &&
+           heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM) >= MIN_PSRAM_LARGEST;
+}
+
+/* Opening on the LVGL task can't block, so when the memory isn't there yet (typically while a history fetch holds it
+ * for a few seconds) a timer checks again and opens the page once it is. Only ever started after a failed check. */
+static lv_timer_t *s_wait_timer;
+static int s_wait_ms;
+
+static void cancel_wait(void)
+{
+    if (s_wait_timer != NULL) {
+        lv_timer_del(s_wait_timer);
+        s_wait_timer = NULL;
+    }
+}
+
+static void wait_cb(lv_timer_t *t)
+{
+    (void)t;
+    s_wait_ms += WAIT_MEM_STEP_MS;
+    if (!ui_weather_is_open() || s_overlay != NULL) {   /* the page was closed meanwhile (or the radar is up) */
+        cancel_wait();
+        return;
+    }
+    if (radar_memory_ok()) {
+        ESP_LOGI(TAG, "memory is there after %d ms - opening", s_wait_ms);
+        cancel_wait();
+        ui_radar_open();
+    } else if (s_wait_ms >= WAIT_MEM_MAX_MS) {
+        ESP_LOGW(TAG, "still not enough free memory after %d ms - radar not opened", s_wait_ms);
+        cancel_wait();
+        show_note("Not enough free memory for the radar just now");
+    }
+}
+
 void ui_radar_close(void)
 {
+    cancel_wait();
     if (s_overlay == NULL) {
         return;
     }
@@ -988,7 +1030,7 @@ void ui_radar_init(void)
 void ui_radar_open(void)
 {
 #ifndef HOST_RENDER
-    if (s_overlay != NULL || s_loader == NULL) {
+    if (s_overlay != NULL || s_loader == NULL || s_wait_timer != NULL) {
         return;
     }
 #else
@@ -1022,8 +1064,10 @@ void ui_radar_open(void)
                  (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL),
                  (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM), (unsigned)ps_largest);
         if (int_free < MIN_INTERNAL_FREE || ps_largest < MIN_PSRAM_LARGEST) {
-            ESP_LOGW(TAG, "not enough free memory just now - radar not opened");
-            show_note("Not enough free memory for the radar just now");
+            ESP_LOGW(TAG, "not enough free memory just now - waiting up to %d s for it", WAIT_MEM_MAX_MS / 1000);
+            show_note("Radar: waiting for memory...");
+            s_wait_ms = 0;
+            s_wait_timer = lv_timer_create(wait_cb, WAIT_MEM_STEP_MS, NULL);
             return;
         }
         radar_data_t *d = new_data();
