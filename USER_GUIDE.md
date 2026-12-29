@@ -60,7 +60,9 @@ Then the buttons:
 - **Setup** - erases the saved Wi-Fi and calendar settings and restarts into
   the setup portal. Asks first.
 - **Update** - reminds you how to update: open the config page in a browser and
-  use **Firmware update** to upload the new `.bin`.
+  use **Firmware update** to upload the new `.bin`. Once you click **Upload and install** the page locks until it
+  gets an answer - the display installs one file at a time and can take up to two minutes, so wait for the message
+  and don't reload or click again.
 
 ## When nobody's using it
 

@@ -486,6 +486,12 @@ logging and `idf.py flash` over USB keep working exactly as before.
   `gcal_display.bin` (the app image from `build/` or `build-dev/`, not a merged
   image), then **Upload and install**. Works with any build. The display checks
   the image and that it is this project's before switching to it, then restarts.
+  The display's config web server handles one request at a time, so while the file is being written (20-90 s) the
+  page cannot be reloaded and a second upload would only wait behind the first. The page therefore locks the button
+  and **Choose file** as soon as you start, says "Sent ... installing" once the browser has finished sending (its
+  progress reaches 100% well before the display has finished), warns before you leave the page mid-upload, keeps the
+  lock across a reload of the tab (for up to 3 minutes), and after a dropped connection waits 30 s before allowing
+  another try. A reply of an error (wrong project, empty file) unlocks it at once.
 - **Wireless update:** `GCAL_PASS=<config page password> tools/gcal_remote.py
   ota --device <display IP>` serves `build-dev/gcal_display.bin` and calls the
   config web server's `POST /ota`, which downloads it with `esp_https_ota` on its
